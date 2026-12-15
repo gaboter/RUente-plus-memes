@@ -29,6 +29,7 @@ import 'package:photos/core/error-reporting/super_logging.dart';
 import 'package:photos/core/errors.dart';
 import 'package:photos/core/event_bus.dart';
 import 'package:photos/core/network/network.dart';
+import 'package:photos/core/network/offline_guard.dart';
 import 'package:photos/db/files_db.dart';
 import "package:photos/db/ml/db.dart";
 import 'package:photos/ente_theme_data.dart';
@@ -108,6 +109,7 @@ enum ForegroundStartupMode { normal, picker }
 Future<void> wallpaperMain() => runWallpaperApp();
 
 void main() async {
+  HttpOverrides.global = OfflineHttpOverrides();
   debugRepaintRainbowEnabled = false;
   OffscreenTreeBinding.ensureInitialized();
   await configureStoreKit();
@@ -702,6 +704,7 @@ Future runWithLogs(
   Function() function, {
   String prefix = "",
 }) async {
+  HttpOverrides.global = OfflineHttpOverrides();
   await SuperLogging.main(
     LogConfig(
       body: function,

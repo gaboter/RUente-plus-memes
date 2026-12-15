@@ -410,31 +410,7 @@ extension GalleryAppBarExtn on GalleryType {
         this == GalleryType.quickLink;
   }
 
-  bool showMap() {
-    switch (this) {
-      case GalleryType.homepage:
-      case GalleryType.archive:
-      case GalleryType.hiddenSection:
-      case GalleryType.trash:
-      case GalleryType.locationTag:
-      case GalleryType.searchResults:
-      case GalleryType.magic:
-      case GalleryType.sharedPublicCollection:
-      case GalleryType.deleteSuggestions:
-      case GalleryType.cleanupHiddenFromDevice:
-        return false;
-      case GalleryType.localFolder:
-      case GalleryType.uncategorized:
-      case GalleryType.cluster:
-      case GalleryType.peopleTag:
-      case GalleryType.ownedCollection:
-      case GalleryType.sharedCollection:
-      case GalleryType.quickLink:
-      case GalleryType.favorite:
-      case GalleryType.hiddenOwnedCollection:
-        return true;
-    }
-  }
+  bool showMap() => false;
 }
 
 GalleryType getGalleryType(Collection c, int userID) {

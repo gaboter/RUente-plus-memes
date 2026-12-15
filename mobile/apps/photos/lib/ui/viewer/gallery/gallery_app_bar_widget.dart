@@ -37,7 +37,6 @@ import "package:photos/ui/common/web_page.dart";
 import 'package:photos/ui/components/action_sheet_widget.dart';
 import 'package:photos/ui/components/buttons/button_widget.dart';
 import 'package:photos/ui/components/models/button_type.dart';
-import "package:photos/ui/map/map_screen.dart";
 import 'package:photos/ui/notification/toast.dart';
 import 'package:photos/ui/tools/free_space_page.dart';
 import "package:photos/ui/viewer/album_slideshow/album_slideshow.dart";
@@ -409,12 +408,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
             tooltip: strings.slideshow,
             onTap: _startAlbumSlideshow,
           ),
-          if (galleryType.showMap() || widget.showPlaceMap)
-            AlbumCoverActionButton(
-              icon: HugeIcons.strokeRoundedMapsLocation02,
-              tooltip: strings.map,
-              onTap: showOnMap,
-            ),
         ],
       ],
     );
@@ -647,13 +640,10 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
             icon: const HugeIcon(icon: HugeIcons.strokeRoundedMoreVertical),
             optionsBuilder: () => [
               _slideshowMenuOption(strings),
-              _mapMenuOption(strings),
             ],
             onSelected: (AlbumPopupAction value) async {
               if (value == AlbumPopupAction.albumSlideshow) {
                 await _startAlbumSlideshow();
-              } else if (value == AlbumPopupAction.map) {
-                await showOnMap();
               }
             },
           ),
@@ -795,8 +785,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
             if (mounted) {
               setState(() {});
             }
-          } else if (value == AlbumPopupAction.map) {
-            await showOnMap();
           } else if (value == AlbumPopupAction.cleanUncategorized) {
             await onCleanUncategorizedClick(context);
           } else if (value == AlbumPopupAction.downloadAlbum) {
@@ -828,7 +816,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
     }
     return galleryType.canEditDetails() ||
         galleryType == GalleryType.quickLink ||
-        galleryType.showMap() ||
         galleryType.canSort() ||
         galleryType == GalleryType.uncategorized ||
         galleryType.canPin() ||
@@ -885,7 +872,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
             size: IconSizes.small,
           ),
         ),
-      if (galleryType.showMap() && !onCover) _mapMenuOption(strings),
       if (galleryType.canSort())
         _menuOption(
           AlbumPopupAction.sort,
@@ -1104,19 +1090,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
   bool get _isAlbumSlideshowAvailable =>
       widget.collection != null || widget.deviceCollection != null;
 
-  EntePopupMenuOption<AlbumPopupAction> _mapMenuOption(
-    StringsLocalizations strings,
-  ) {
-    return _menuOption(
-      AlbumPopupAction.map,
-      strings.map,
-      const HugeIcon(
-        icon: HugeIcons.strokeRoundedLocation01,
-        size: IconSizes.small,
-      ),
-    );
-  }
-
   EntePopupMenuOption<AlbumPopupAction> _slideshowMenuOption(
     StringsLocalizations strings,
   ) {
@@ -1304,38 +1277,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
         );
       }
     }
-  }
-
-  Future<void> showOnMap() async {
-    if (!mapEnabled) {
-      try {
-        await setMapEnabled(true);
-      } catch (e) {
-        if (!mounted) return;
-        showShortToast(context, context.strings.somethingWentWrong);
-        return;
-      }
-    }
-    if (!mounted) return;
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => MapScreen(
-            isLocalOnlyContext: widget.deviceCollection != null,
-            flyToFiles: widget.showPlaceMap,
-            filesFutureFn: () async {
-              if (widget.deviceCollection != null) {
-                return await _loadAllGalleryFiles() ?? [];
-              }
-              if (widget.files != null) return widget.files!;
-              return FilesDB.instance.getAllFilesCollection(
-                widget.collection!.id,
-              );
-            },
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _showSortOption(BuildContext bContext) async {

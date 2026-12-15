@@ -22,7 +22,6 @@ import "package:photos/ui/viewer/search/search_widget.dart";
 import "package:photos/ui/viewer/search/tab_empty_state.dart";
 import "package:photos/ui/viewer/search_tab/contacts_section.dart";
 import "package:photos/ui/viewer/search_tab/file_type_section.dart";
-import "package:photos/ui/viewer/search_tab/locations_section.dart";
 import "package:photos/ui/viewer/search_tab/magic_section.dart";
 import "package:photos/ui/viewer/search_tab/people_section.dart";
 import "package:photos/ui/viewer/search_tab/search_tab_horizontal_scroll.dart";
@@ -289,10 +288,6 @@ class _AllSearchSectionsState extends State<AllSearchSections> {
             MagicSection(
               examplesFor(SectionType.magic),
               resultLimit: widget.previewLimits.magicResults,
-            ),
-            LocationsSection(
-              examplesFor(SectionType.location),
-              resultLimit: widget.previewLimits.locationResults,
             ),
             if (!isLocalGalleryMode)
               _RitualsDiscoverySection(

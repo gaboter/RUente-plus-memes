@@ -12,6 +12,7 @@ import "package:photos/core/event_bus.dart";
 import "package:photos/core/network/api_response.dart";
 import "package:photos/core/network/endpoint_config.dart";
 import 'package:photos/core/network/ente_interceptor.dart';
+import 'package:photos/core/network/offline_guard.dart';
 import "package:shared_preferences/shared_preferences.dart";
 import "package:ua_client_hints/ua_client_hints.dart";
 
@@ -57,8 +58,12 @@ class NetworkClient {
 
   void _setupInterceptors(String endpoint) {
     _dio.interceptors.clear();
+    _dio.interceptors.add(OfflineGuardInterceptor());
     _dio.interceptors.add(ApiResponseInterceptor(endpoint));
+    _downloadDio.interceptors.clear();
+    _downloadDio.interceptors.add(OfflineGuardInterceptor());
     _enteDio.interceptors.clear();
+    _enteDio.interceptors.add(OfflineGuardInterceptor());
     _enteDio.interceptors.add(EnteRequestInterceptor(endpoint));
     _enteDio.interceptors.add(ApiResponseInterceptor(endpoint));
   }

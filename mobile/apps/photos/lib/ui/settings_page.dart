@@ -12,7 +12,6 @@ import "package:photos/ui/settings/ml/machine_learning_settings_page.dart";
 import "package:photos/ui/settings/notification_settings_screen.dart";
 import "package:photos/ui/settings/search/settings_search_registry.dart";
 import "package:photos/ui/settings/security/security_settings_page.dart";
-import "package:photos/ui/settings/support/help_support_page.dart";
 import "package:photos/ui/settings/widget_settings_screen.dart";
 
 class SettingsPage extends StatelessWidget {
@@ -56,14 +55,6 @@ class _SettingsBody extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         _buildOfflineFeaturesCard(context),
-        const SizedBox(height: 8),
-        _buildMenuItem(
-          title: context.strings.helpAndSupport,
-          icon: HugeIcons.strokeRoundedHelpCircle,
-          onTap: () async {
-            await routeToPage(context, const HelpSupportPage());
-          },
-        ),
         const SizedBox(height: 8),
         _buildMenuItem(
           title: context.strings.about,

@@ -5495,5 +5495,11 @@
   "@downloadModelsDescription": {"placeholders": {"size": {"type": "String"}}},
   "downloadingModels": "Downloading models...",
   "modelDownloadFailed": "Could not download the models. Check your internet connection and try again.",
-  "modelsNotDownloaded": "Models are not downloaded"
+  "modelsNotDownloaded": "Models are not downloaded",
+  "galleryMemAboutDescription": "Gallery Mem is an offline photo and video gallery. It is a fork of Ente Photos and is distributed under the GNU AGPL-3.0 license. Nothing leaves your device.",
+  "galleryMemSourceCode": "Source code",
+  "galleryMemOriginalProject": "Original project: Ente",
+  "galleryMemLicense": "License: GNU AGPL-3.0",
+  "galleryMemVersion": "Version {version}",
+  "@galleryMemVersion": {"placeholders": {"version": {"type": "String"}}}
 }

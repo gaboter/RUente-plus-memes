@@ -21,13 +21,12 @@ import "package:photos/services/machine_learning/semantic_search/semantic_search
 import 'package:photos/services/sync/sync_service.dart';
 import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/account/onboarding_page_scaffold.dart";
-import "package:photos/ui/common/web_page.dart";
 import "package:photos/ui/components/alert_bottom_sheet.dart";
 import "package:photos/ui/components/buttons/button_widget_v2.dart";
+import "package:photos/ui/components/gallery_mem_wordmark.dart";
 import "package:photos/ui/notification/toast.dart";
 import "package:photos/utils/dialog_util.dart";
 import "package:rive/rive.dart" as rive;
-import "package:styled_text/styled_text.dart";
 
 class GrantPermissionsWidget extends StatefulWidget {
   const GrantPermissionsWidget({super.key, this.startWithoutAccount = false});
@@ -111,11 +110,7 @@ class _GrantPermissionsWidgetState extends State<GrantPermissionsWidget>
         automaticallyImplyLeading: false,
         toolbarHeight: max(kMinInteractiveDimension, skipLabelHeight),
         centerTitle: true,
-        title: SvgPicture.asset(
-          "packages/ente_components/assets/ente_wordmark.svg",
-          width: _logoWidth,
-          colorFilter: ColorFilter.mode(colorScheme.content, BlendMode.srcIn),
-        ),
+        title: GalleryMemWordmark(height: 18, color: colorScheme.content),
         actions: [_buildSkipAction(context)],
       ),
       body: SafeArea(
@@ -440,6 +435,12 @@ class _GrantPermissionsWidgetState extends State<GrantPermissionsWidget>
       titleMaxLines: null,
       titleTopPadding: 43,
       illustration: OnboardingIllustration.permission,
+      headerColor: const Color(0xFF0E8A7C),
+      customIllustration: SvgPicture.asset(
+        GalleryMemWordmark.markAsset,
+        height: 120,
+        colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+      ),
       headerHeight: _offlineHeaderHeight * illustrationScale,
       fitsHeaderToContent: true,
       illustrationScale: illustrationScale,
@@ -463,60 +464,10 @@ class _GrantPermissionsWidgetState extends State<GrantPermissionsWidget>
               onTap: _onTapOfflineGrantPermission,
             ),
             const SizedBox(height: Spacing.xxl),
-            _buildOfflineTermsAndPrivacy(context),
-            const SizedBox(height: Spacing.xxl),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildOfflineTermsAndPrivacy(BuildContext context) {
-    final colorScheme = getEnteColorScheme(context);
-    final textStyle = TextStyles.mini.copyWith(
-      color: colorScheme.contentLight.withValues(alpha: 0.8),
-    );
-
-    return StyledText(
-      text: context.strings.byAgreeing,
-      textAlign: TextAlign.center,
-      style: textStyle,
-      tags: {
-        'terms': StyledTextActionTag(
-          (String? text, Map<String?, String?> attrs) =>
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (BuildContext context) {
-                    return WebPage(
-                      context.strings.termsOfServicesTitle,
-                      "https://ente.com/terms",
-                    );
-                  },
-                ),
-              ),
-          style: textStyle.copyWith(
-            decoration: TextDecoration.underline,
-            decorationColor: textStyle.color,
-          ),
-        ),
-        'policy': StyledTextActionTag(
-          (String? text, Map<String?, String?> attrs) =>
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (BuildContext context) {
-                    return WebPage(
-                      context.strings.privacyPolicyTitle,
-                      "https://ente.com/privacy",
-                    );
-                  },
-                ),
-              ),
-          style: textStyle.copyWith(
-            decoration: TextDecoration.underline,
-            decorationColor: textStyle.color,
-          ),
-        ),
-      },
-    );
-  }
 }

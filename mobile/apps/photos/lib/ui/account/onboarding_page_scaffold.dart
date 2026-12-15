@@ -57,6 +57,8 @@ class OnboardingPageScaffold extends StatefulWidget {
     required this.title,
     required this.illustration,
     required this.body,
+    this.customIllustration,
+    this.headerColor,
     this.actions = const [],
     this.headerHeight = defaultHeaderHeight,
     this.fitsHeaderToContent = false,
@@ -83,6 +85,12 @@ class OnboardingPageScaffold extends StatefulWidget {
 
   final String title;
   final OnboardingIllustration illustration;
+
+  /// Replaces the Rive illustration; sized like [illustration].
+  final Widget? customIllustration;
+
+  /// Overrides the header backdrop color.
+  final Color? headerColor;
   final Widget body;
   final List<Widget> actions;
   final double headerHeight;
@@ -198,6 +206,7 @@ class OnboardingPageScaffoldState extends State<OnboardingPageScaffold> {
 
   // Keep onboarding usable when the native Rive runtime is unavailable.
   rive.FileLoader? _loadIllustration() {
+    if (widget.customIllustration != null) return null;
     try {
       return rive.FileLoader.fromAsset(
         widget.illustration.asset,
@@ -522,7 +531,9 @@ class OnboardingPageScaffoldState extends State<OnboardingPageScaffold> {
           children: [
             Positioned.fill(
               bottom: -_cardRadius,
-              child: _OnboardingBackdrop(color: colors.green),
+              child: _OnboardingBackdrop(
+                color: widget.headerColor ?? colors.green,
+              ),
             ),
             if (hasHeaderBar)
               Positioned(
@@ -549,7 +560,7 @@ class OnboardingPageScaffoldState extends State<OnboardingPageScaffold> {
                   ],
                 ),
               ),
-            if (_fileLoader != null)
+            if (_fileLoader != null || widget.customIllustration != null)
               Positioned(
                 top: mediaQuery.padding.top + illustrationTop,
                 left: 0,
@@ -583,6 +594,14 @@ class OnboardingPageScaffoldState extends State<OnboardingPageScaffold> {
   }
 
   Widget _buildIllustration() {
+    final custom = widget.customIllustration;
+    if (custom != null) {
+      return SizedBox(
+        width: widget.illustration.width,
+        height: widget.illustration.height,
+        child: Center(child: custom),
+      );
+    }
     if (_fileLoader == null) return const SizedBox.shrink();
     return RepaintBoundary(
       child: SizedBox(

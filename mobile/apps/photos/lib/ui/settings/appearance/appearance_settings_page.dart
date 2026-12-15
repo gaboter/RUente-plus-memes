@@ -11,7 +11,6 @@ import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:photos/app.dart";
 import "package:photos/locale.dart";
-import "package:photos/ui/settings/app_icon_selection_screen.dart";
 import "package:photos/ui/settings/gallery_settings_screen.dart";
 
 class AppearanceSettingsPage extends StatefulWidget {
@@ -53,14 +52,6 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
           ),
           const SizedBox(height: 8),
         ],
-        SettingsItem(
-          title: context.strings.appIcon,
-          icon: HugeIcons.strokeRoundedImage02,
-          onTap: () async {
-            await routeToPage(context, const AppIconSelectionScreen());
-          },
-        ),
-        const SizedBox(height: 8),
         SettingsItem(
           title: l10n.language,
           icon: HugeIcons.strokeRoundedTranslation,

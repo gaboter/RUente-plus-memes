@@ -51,8 +51,6 @@ dependencies:
     path: ../../packages/frb
   ente_icons:
     path: ../../packages/ente_icons
-  ente_install_source:
-    path: ../../packages/install_source
   ente_lock_screen:
     path: ../../packages/lock_screen
   ente_mail:
@@ -120,12 +118,9 @@ dependencies:
   home_widget: 0.8.0
   http: 1.6.0
   image: 4.7.0
-  in_app_purchase: 3.3.0
-  in_app_purchase_storekit: 0.4.11+1
   intl: 0.20.3
   just_audio: 0.10.5
   latlong2: 0.9.1
-  launcher_icon_switcher: 0.0.2
   local_auth: 3.0.1
   local_auth_android: 2.0.8
   local_auth_darwin: 2.0.3

@@ -38,7 +38,6 @@ import "package:photos/locale.dart";
 import 'package:photos/module/upload/service/file_uploader.dart';
 import 'package:photos/module/upload/service/local_file_update_service.dart';
 import "package:photos/service_locator.dart";
-import "package:photos/services/account/purchase_update_listener.dart";
 import "package:photos/services/account/user_service.dart";
 import 'package:photos/services/app_lifecycle_service.dart';
 import 'package:photos/services/collections_service.dart';
@@ -112,7 +111,6 @@ void main() async {
   HttpOverrides.global = OfflineHttpOverrides();
   debugRepaintRainbowEnabled = false;
   OffscreenTreeBinding.ensureInitialized();
-  await configureStoreKit();
   ente_ui.AppThemeConfig.initialize(ente_ui.EnteApp.photos);
   await initIsIPad();
   if (isIPad) {
@@ -206,12 +204,6 @@ Future<void> _runInForeground(
       unawaited(SemanticSearchService.instance.init());
       unawaited(MemoryLaneService.instance.init());
       unawaited(MemoryMusicService.instance.prepare());
-      unawaited(
-        Future.delayed(
-          const Duration(seconds: 5),
-          installSourceService.autoAttributePendingSource,
-        ),
-      );
     });
     unawaited(_scheduleFGSync('appStart in FG'));
   });
@@ -514,7 +506,7 @@ Future<void> _init(
     registerCryptoApi(const PhotosCryptoApiAdapter());
     await LockScreenSettings.instance.init(
       Configuration.instance,
-      appLogoAsset: 'assets/ente-branding.svg',
+      appLogoAsset: 'assets/gallery_mem_mark.svg',
       appLogoHeight: 18,
     );
     AccountSettings.instance.init(host: Configuration.instance);

@@ -31,7 +31,6 @@ workspace:
   - packages/ente_components/example
   - packages/ente_crypto_api
   - packages/ente_icons
-  - packages/install_source
   - packages/ente_pure_utils
   - packages/ente_qr
   - packages/ente_screen_brightness

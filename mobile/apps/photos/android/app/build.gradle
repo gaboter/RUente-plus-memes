@@ -67,7 +67,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.ente.photos"
+        applicationId = "com.gallerymem.app"
         minSdk = 26
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -89,24 +89,6 @@ android {
        }
     }
 
-    flavorDimensions "default"
-    productFlavors {
-        independent {
-            dimension "default"
-            applicationIdSuffix ".independent"
-        }
-        dev {
-            dimension "default"
-            applicationIdSuffix ".dev"
-        }
-        playstore {
-            dimension "default"
-        }
-        fdroid {
-            dimension "default"
-            applicationIdSuffix ".fdroid"
-        }
-    }
 
     packagingOptions {
         pickFirst 'lib/*/libc++_shared.so'
@@ -114,7 +96,10 @@ android {
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            // Use your own key via android/key.properties (see README);
+            // without it, local release builds are signed with the debug key.
+            def hasReleaseKey = keystoreProperties['storeFile'] || System.getenv("SIGNING_KEY_PATH")
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
             minifyEnabled true
             proguardFiles getDefaultProguardFile(
                 "proguard-android-optimize.txt",
@@ -138,14 +123,6 @@ android {
         jniLibs {
             pickFirsts += ['**/libc++_shared.so']
             useLegacyPackaging = false
-        }
-    }
-
-    android.applicationVariants.all { variant ->
-        if (variant.flavorName == "fdroid") {
-            variant.outputs.all { output ->
-                output.outputFileName = "app-fdroid-release.apk"
-            }
         }
     }
 }

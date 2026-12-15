@@ -5355,5 +5355,10 @@
   "downloadModelsDescription": "Для умного поиска и распознавания лиц нужны ML-модели (около {size}). Они скачиваются один раз, после этого всё работает без интернета.",
   "downloadingModels": "Загрузка моделей...",
   "modelDownloadFailed": "Не удалось скачать модели. Проверьте подключение к интернету и попробуйте ещё раз.",
-  "modelsNotDownloaded": "Модели не загружены"
+  "modelsNotDownloaded": "Модели не загружены",
+  "galleryMemAboutDescription": "Gallery Mem — офлайн-галерея фото и видео. Это форк Ente Photos, распространяется по лицензии GNU AGPL-3.0. Данные не покидают ваше устройство.",
+  "galleryMemSourceCode": "Исходный код",
+  "galleryMemOriginalProject": "Исходный проект: Ente",
+  "galleryMemLicense": "Лицензия: GNU AGPL-3.0",
+  "galleryMemVersion": "Версия {version}"
 }

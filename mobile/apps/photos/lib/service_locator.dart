@@ -1,7 +1,6 @@
 import "package:dio/dio.dart";
 import "package:ente_cast/ente_cast.dart";
 import "package:ente_feature_flag/ente_feature_flag.dart";
-import "package:ente_install_source/ente_install_source.dart";
 import "package:package_info_plus/package_info_plus.dart";
 import "package:photos/core/configuration.dart";
 import "package:photos/core/event_bus.dart";
@@ -284,16 +283,6 @@ LibrarySharingService get librarySharingService {
     store: LibrarySharingEntityStore(entityService),
   );
   return _librarySharingService!;
-}
-
-InstallSourceService? _installSourceService;
-InstallSourceService get installSourceService {
-  _installSourceService ??= InstallSourceService(
-    ServiceLocator.instance.enteDio,
-    app: "photos",
-    getToken: Configuration.instance.getToken,
-  );
-  return _installSourceService!;
 }
 
 SocialGateway? _socialGateway;

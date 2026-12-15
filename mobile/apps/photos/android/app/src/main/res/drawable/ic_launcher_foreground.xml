@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gallery Mem launcher foreground: a photo frame with a sun and hills. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- frame -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,34h36a6,6 0,0 1,6 6v28a6,6 0,0 1,-6 6h-36a6,6 0,0 1,-6 -6v-28a6,6 0,0 1,6 -6z" />
+    <!-- inner picture -->
+    <path
+        android:fillColor="#0E6E63"
+        android:pathData="M37,39h34a2,2 0,0 1,2 2v26a2,2 0,0 1,-2 2h-34a2,2 0,0 1,-2 -2v-26a2,2 0,0 1,2 -2z" />
+    <!-- sun -->
+    <path
+        android:fillColor="#FFC94A"
+        android:pathData="M63,48m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <!-- hills -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M35,67l13,-15l8,9l5,-5l12,11v0a2,2 0,0 1,-2 2h-34a2,2 0,0 1,-2 -2z" />
+</vector>

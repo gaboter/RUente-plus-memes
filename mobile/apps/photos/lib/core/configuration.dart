@@ -427,9 +427,8 @@ class Configuration implements LockScreenHost, AccountSettingsHost {
   }
 
   @override
-  bool isLoggedIn() {
-    return getToken() != null;
-  }
+  // Gallery Mem has no accounts.
+  bool isLoggedIn() => false;
 
   Future<void> setToken(String token) async {
     await _storeTokenSecurely(token);

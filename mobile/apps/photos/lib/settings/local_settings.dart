@@ -142,7 +142,6 @@ class LocalSettings {
 
   final SharedPreferences _prefs;
 
-  AppMode? _cachedAppMode;
 
   // Session-only so the get-started banner waits until the next launch.
   bool localGalleryModeEnabledThisSession = false;
@@ -624,26 +623,13 @@ class LocalSettings {
     await _prefs.setString(_kIconBeforeChristmas, icon);
   }
 
-  AppMode get appMode {
-    if (_cachedAppMode != null) return _cachedAppMode!;
-
-    final savedIndex = _prefs.getInt(_kAppMode);
-    if (savedIndex != null &&
-        savedIndex >= 0 &&
-        savedIndex < AppMode.values.length) {
-      _cachedAppMode = AppMode.values[savedIndex];
-      return _cachedAppMode!;
-    }
-
-    _cachedAppMode = AppMode.enteGallery;
-    return _cachedAppMode!;
-  }
+  // Gallery Mem: the local, account-free gallery is the only mode.
+  AppMode get appMode => AppMode.localGallery;
 
   bool get isAppModeSet => _prefs.containsKey(_kAppMode);
 
   Future<void> setAppMode(AppMode mode) async {
     await _prefs.setInt(_kAppMode, mode.index);
-    _cachedAppMode = mode;
   }
 
   bool get showLocalGalleryModeOption =>

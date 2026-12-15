@@ -68,7 +68,6 @@ import "package:photos/ui/home/grant_permissions_widget.dart";
 import "package:photos/ui/home/header_widget.dart";
 import "package:photos/ui/home/home_bottom_nav_bar.dart";
 import "package:photos/ui/home/home_gallery_widget.dart";
-import "package:photos/ui/home/landing_page_widget.dart";
 import "package:photos/ui/home/loading_photos_widget.dart";
 import "package:photos/ui/notification/toast.dart";
 import "package:photos/ui/notification/update/change_log_page.dart";
@@ -122,7 +121,7 @@ class _HomeWidgetState extends State<HomeWidget> {
   bool _collectionsSyncTriggered = false;
   bool _isLoadingPhotosOpen = false;
   bool _isShowingChangeLog = false;
-  bool _startWithoutAccount = localSettings.isLocalGalleryOnboardingPending;
+  bool _startWithoutAccount = true;
   final isOnSearchTabNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _isAlbumsSearchActiveNotifier = ValueNotifier<bool>(
     false,
@@ -154,12 +153,6 @@ class _HomeWidgetState extends State<HomeWidget> {
   final DiffFetcher _diffFetcher = DiffFetcher();
 
   List<int> get _tabIndices => homeTabIndices(showFeed: !isLocalGalleryMode);
-
-  void _startWithoutAccountFlow() {
-    setState(() {
-      _startWithoutAccount = true;
-    });
-  }
 
   void _handleMissingRecoveryKey() {
     if (Configuration.instance.isMissingRecoveryKey) {
@@ -1042,26 +1035,9 @@ class _HomeWidgetState extends State<HomeWidget> {
     if (!Configuration.instance.hasConfiguredAccount()) {
       _isLoadingPhotosOpen = false;
       _closeDrawerIfOpen();
-      final shouldBootstrapLocalGalleryEntryFlow =
-          _startWithoutAccount && !localGalleryMode;
-      final hasPersistedLocalGalleryMode =
-          localSettings.isAppModeSet && localGalleryMode;
-      final canResumePersistedLocalGalleryMode =
-          hasPersistedLocalGalleryMode &&
-          permissionService.hasGrantedPermissions();
-      final shouldUseLocalGalleryEntryFlow =
-          _startWithoutAccount || canResumePersistedLocalGalleryMode;
-
-      if (shouldBootstrapLocalGalleryEntryFlow) {
+      if (!localSettings.isAppModeSet ||
+          !permissionService.hasGrantedPermissions()) {
         return const GrantPermissionsWidget(startWithoutAccount: true);
-      }
-      if (shouldUseLocalGalleryEntryFlow && _shouldShowPermissionWidget()) {
-        return const GrantPermissionsWidget(startWithoutAccount: true);
-      }
-      if (!shouldUseLocalGalleryEntryFlow) {
-        return LandingPageWidget(
-          onStartWithoutAccount: _startWithoutAccountFlow,
-        );
       }
     }
     _ensurePersonSync();

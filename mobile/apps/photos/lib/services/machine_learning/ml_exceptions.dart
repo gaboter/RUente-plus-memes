@@ -51,3 +51,11 @@ class FileTooLargeForMLException implements Exception {
   @override
   String toString() => "FileTooLargeForMLException: size is $fileSize";
 }
+
+/// ML models are not on disk and the user has not asked to download them.
+class ModelsNotDownloadedException implements Exception, LocallyHandledError {
+  const ModelsNotDownloadedException();
+
+  @override
+  String toString() => "ModelsNotDownloadedException";
+}

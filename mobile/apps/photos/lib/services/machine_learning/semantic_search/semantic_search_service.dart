@@ -3,7 +3,6 @@ import "dart:async" show Timer, unawaited;
 import "package:flutter/foundation.dart";
 import "package:logging/logging.dart";
 import "package:photos/core/cache/lru_map.dart";
-import "package:photos/core/errors.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/db/ml/clip_vector_db.dart";
 import "package:photos/db/ml/db.dart";
@@ -19,7 +18,6 @@ import "package:photos/services/machine_learning/webgpu_execution_policy.dart";
 import "package:photos/services/search_service.dart";
 import "package:photos/src/rust/api/ml_db_api.dart" as rust;
 import "package:photos/src/rust/api/ml_indexing_api.dart" as rust_ml;
-import "package:photos/utils/network_util.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "package:synchronized/synchronized.dart";
 
@@ -344,22 +342,17 @@ class SemanticSearchService {
         assetsDir: assetsDir,
         includeVocab: false,
       );
-      if (!hasModel && !(isLocalGalleryMode || await canUseHighBandwidth())) {
-        throw WiFiUnavailableError(
-          "Could not download clip text model because high bandwidth "
-          "connectivity is unavailable",
-        );
+      if (!hasModel) {
+        // Never let Rust fetch the text model lazily: downloads happen only
+        // from the "Download models" button.
+        throw const ModelsNotDownloadedException();
       }
       final enableWebGpu = await webGpuExecutionPolicy.isEligible();
       return await _textEncodeLock.synchronized(
         () => _runClipText(text, assetsDir, enableWebGpu),
       );
-    } on WiFiUnavailableError catch (e, s) {
-      _logger.warning(
-        "Could not run clip text because model is unavailable",
-        e,
-        s,
-      );
+    } on ModelsNotDownloadedException {
+      _logger.info("Could not run clip text: models are not downloaded");
       rethrow;
     } on RustCorruptModelException catch (e) {
       _logger.severe("Rust ML reported a corrupt model at ${e.modelPath}");

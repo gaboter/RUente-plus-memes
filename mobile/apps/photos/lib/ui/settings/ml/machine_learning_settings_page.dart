@@ -22,7 +22,6 @@ import "package:photos/ui/settings/ml/ml_consent_sheet.dart";
 import "package:photos/ui/settings/ml/ml_user_dev_screen.dart";
 import "package:photos/utils/email_util.dart";
 import "package:photos/utils/ml_util.dart";
-import "package:photos/utils/network_util.dart";
 
 class MachineLearningSettingsPage extends StatefulWidget {
   const MachineLearningSettingsPage({super.key});
@@ -104,37 +103,14 @@ class _MachineLearningSettingsPageState
     if (!MLModelDownloadService.instance.areModelsDownloaded(
       onlyIndexingModels: false,
     )) {
-      unawaited(_fetchMissingModels());
-      _timer = Timer.periodic(const Duration(seconds: 10), (timer) {
-        if (mounted) {
-          unawaited(_fetchMissingModels());
-          setState(() {});
-        }
+      _timer = Timer.periodic(const Duration(seconds: 3), (timer) async {
+        await MLModelDownloadService.instance.syncDownloadStateFromDisk();
+        if (mounted) setState(() {});
       });
     }
     _isCheckingModelsOnDisk = false;
     if (!_showsStatus) {
       setState(() {});
-    }
-  }
-
-  Future<void> _fetchMissingModels() async {
-    if (!hasGrantedMLConsent || !localSettings.isMLLocalIndexingEnabled) {
-      return;
-    }
-    try {
-      final canDownload = isLocalGalleryMode || await canUseHighBandwidth();
-      if (canDownload && mounted) {
-        MLModelDownloadService.instance.triggerModelsDownload(
-          onlyIndexingModels: false,
-        );
-      }
-    } catch (error, stackTrace) {
-      _logger.warning(
-        "Failed to check connectivity for ML model download",
-        error,
-        stackTrace,
-      );
     }
   }
 
@@ -372,6 +348,19 @@ class _ModelLoadingStateState extends State<ModelLoadingState> {
   StreamSubscription<(String, int, int)>? _progressStream;
   final Map<String, (int, int)> _progressMap = {};
   Timer? _timer;
+  bool _failed = false;
+  static final _logger = Logger("ModelLoadingState");
+
+  Future<void> _downloadModels(BuildContext context) async {
+    setState(() => _failed = false);
+    try {
+      await MLModelDownloadService.instance.downloadModelsByUser();
+      unawaited(MLService.instance.runAllML(force: true));
+    } catch (e, s) {
+      _logger.warning("Model download failed", e, s);
+      if (mounted) setState(() => _failed = true);
+    }
+  }
 
   @override
   void initState() {
@@ -423,27 +412,47 @@ class _ModelLoadingStateState extends State<ModelLoadingState> {
           ),
         ),
         const SizedBox(height: 8),
-        FutureBuilder(
-          future: canUseHighBandwidth().then((v) => isLocalGalleryMode || v),
-          builder: (context, snapshot) {
-            String title = "";
-            List<List<dynamic>> leadingIcon = HugeIcons.strokeRoundedLoading03;
-            if (snapshot.hasData) {
-              if (snapshot.data!) {
-                MLModelDownloadService.instance.triggerModelsDownload(
-                  onlyIndexingModels: false,
-                );
-                title = context.strings.checkingModels;
-                leadingIcon = HugeIcons.strokeRoundedCloudDownload;
-              } else {
-                title = context.strings.waitingForWifi;
-                leadingIcon = HugeIcons.strokeRoundedWifi02;
-              }
+        ValueListenableBuilder<bool>(
+          valueListenable: MLModelDownloadService.instance.isDownloading,
+          builder: (context, downloading, _) {
+            if (downloading) {
+              return MenuComponent(
+                title: context.strings.downloadingModels,
+                leading: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedCloudDownload,
+                  size: IconSizes.small,
+                ),
+                trailing: EnteLoadingWidget(size: 12, color: colors.fillDark),
+              );
             }
-            return MenuComponent(
-              title: title,
-              leading: HugeIcon(icon: leadingIcon, size: IconSizes.small),
-              trailing: EnteLoadingWidget(size: 12, color: colors.fillDark),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                MenuComponent(
+                  title: context.strings.modelsNotDownloaded,
+                  subtitle: context.strings.downloadModelsDescription(
+                    size: kModelDownloadSizeLabel,
+                  ),
+                  subtitleMaxLines: 4,
+                  leading: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedCloudDownload,
+                    size: IconSizes.small,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ButtonComponent(
+                  label: context.strings.downloadModels,
+                  shouldSurfaceExecutionStates: false,
+                  onTap: () => _downloadModels(context),
+                ),
+                if (_failed) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    context.strings.modelDownloadFailed,
+                    style: TextStyles.mini.copyWith(color: colors.warning),
+                  ),
+                ],
+              ],
             );
           },
         ),

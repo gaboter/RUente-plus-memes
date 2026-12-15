@@ -931,6 +931,9 @@ class MLService {
       );
       _logStatus();
       return caughtUp && !control.stopRequested;
+    } on ModelsNotDownloadedException {
+      _logger.info("Skipping indexing: ML models are not downloaded yet");
+      return false;
     } on RustCorruptModelException catch (e) {
       _logger.severe(
         "Stopping image indexing because Rust ML reported a corrupt model at ${e.modelPath}",

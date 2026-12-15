@@ -257,7 +257,9 @@ class _MLProgressBannerState extends State<MLProgressBanner>
                 alignment: Alignment.centerRight,
                 child: Text(
                   showModelDownloadPhase
-                      ? l10n.loadingModel
+                      ? (MLModelDownloadService.instance.isDownloading.value
+                            ? l10n.downloadingModels
+                            : l10n.modelsNotDownloaded)
                       : l10n.mlProgressBannerStatus(
                           indexed: format.format(status.indexedItems),
                           total: format.format(total),

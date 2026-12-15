@@ -1,15 +1,18 @@
 import "dart:async";
 
-import "package:connectivity_plus/connectivity_plus.dart";
+import "package:flutter/foundation.dart";
 import "package:logging/logging.dart";
 import "package:path/path.dart" as p;
 import "package:path_provider/path_provider.dart";
+import "package:photos/core/network/offline_guard.dart";
 import "package:photos/service_locator.dart"
-    show flagService, hasGrantedMLConsent, isLocalGalleryMode, localSettings;
+    show flagService, localSettings;
 import "package:photos/services/machine_learning/ml_exceptions.dart";
 import "package:photos/src/rust/api/ml_indexing_api.dart" as rust_ml;
-import "package:photos/utils/network_util.dart";
 import "package:synchronized/synchronized.dart";
+
+/// Approximate total size of the models fetched by "Download models".
+const kModelDownloadSizeLabel = "250 MB";
 
 class MLModelDownloadService {
   final _logger = Logger("MLModelDownloadService");
@@ -26,10 +29,11 @@ class MLModelDownloadService {
 
   bool _areIndexingModelsDownloaded = false;
   bool _areNonIndexingModelsDownloaded = false;
-  bool _retryOnlyIndexingModels = true;
 
-  // ignore: cancel_subscriptions
-  StreamSubscription<List<ConnectivityResult>>? _modelDownloadRetrySubscription;
+  /// Models are only downloaded after the user taps "Download models".
+  bool _userRequestedDownload = false;
+
+  final isDownloading = ValueNotifier<bool>(false);
 
   MLModelDownloadService._privateConstructor();
   static final instance = MLModelDownloadService._privateConstructor();
@@ -84,29 +88,15 @@ class MLModelDownloadService {
       }
     }
     return _downloadModelLock.synchronized(() async {
-      if (!hasGrantedMLConsent) {
-        _logger.info("Skipping ML model download because ML consent is off");
-        await _cancelModelDownloadRetry();
-        return;
-      }
-      if (!localSettings.isMLLocalIndexingEnabled) {
-        _logger.info(
-          "Skipping ML model download because local indexing is disabled",
-        );
-        await _cancelModelDownloadRetry();
-        return;
-      }
       await syncDownloadStateFromDisk();
       if (areModelsDownloaded(onlyIndexingModels: onlyIndexingModels)) {
-        await _cancelModelDownloadRetryIfComplete();
         return;
       }
-      final goodInternet = isLocalGalleryMode || await canUseHighBandwidth();
-      if (!goodInternet) {
+      if (!_userRequestedDownload) {
         _logger.info(
-          "Skipping ML model download because high bandwidth connectivity is unavailable",
+          "ML models are missing; waiting for the user to download them",
         );
-        return;
+        throw const ModelsNotDownloadedException();
       }
 
       final downloadIndexing = !_areIndexingModelsDownloaded;
@@ -142,15 +132,7 @@ class MLModelDownloadService {
           }
         }
       } catch (e, s) {
-        _logger.warning(
-          "ML model download failed, will retry when high bandwidth "
-          "connectivity is available",
-          e,
-          s,
-        );
-        _listenForHighBandwidthModelDownloadRetry(
-          onlyIndexingModels: onlyIndexingModels,
-        );
+        _logger.warning("ML model download failed", e, s);
         rethrow;
       }
       if (!_areIndexingModelsDownloaded) {
@@ -159,7 +141,6 @@ class MLModelDownloadService {
       if (!onlyIndexingModels) {
         _areNonIndexingModelsDownloaded = true;
       }
-      await _cancelModelDownloadRetryIfComplete();
       _logger.info(
         onlyIndexingModels
             ? "Downloaded indexing ML models"
@@ -168,90 +149,24 @@ class MLModelDownloadService {
     });
   }
 
+  /// Downloads every model needed for indexing and search. This is the only
+  /// path that may use the network, and only on the user's request.
+  Future<void> downloadModelsByUser() async {
+    if (isDownloading.value) return;
+    isDownloading.value = true;
+    _userRequestedDownload = true;
+    try {
+      await NetworkPolicy.runModelDownload(
+        () => ensureModelsDownloaded(onlyIndexingModels: false),
+      );
+    } finally {
+      _userRequestedDownload = false;
+      isDownloading.value = false;
+    }
+  }
+
   bool get _shouldDownloadPetModels {
     return flagService.petEnabled && localSettings.petRecognitionEnabled;
   }
 
-  void _listenForHighBandwidthModelDownloadRetry({
-    required bool onlyIndexingModels,
-  }) {
-    if (_modelDownloadRetrySubscription != null) {
-      if (!onlyIndexingModels) {
-        _retryOnlyIndexingModels = false;
-      }
-      return;
-    }
-    _retryOnlyIndexingModels = onlyIndexingModels;
-    _logger.info(
-      "Listening for high bandwidth connectivity to retry ML model download",
-    );
-    _modelDownloadRetrySubscription = Connectivity().onConnectivityChanged
-        .listen(
-          (connections) {
-            unawaited(_retryModelDownloadIfHighBandwidth(connections));
-          },
-          onError: (Object e, StackTrace s) {
-            _logger.warning(
-              "Connectivity listener for ML model download retry failed",
-              e,
-              s,
-            );
-          },
-        );
-  }
-
-  Future<void> _retryModelDownloadIfHighBandwidth(
-    List<ConnectivityResult> connections,
-  ) async {
-    if (areModelsDownloaded(onlyIndexingModels: _retryOnlyIndexingModels)) {
-      await _cancelModelDownloadRetry();
-      return;
-    }
-    if (!hasGrantedMLConsent) {
-      _logger.info(
-        "Stopping ML model download retry because ML consent is off",
-      );
-      await _cancelModelDownloadRetry();
-      return;
-    }
-    if (!localSettings.isMLLocalIndexingEnabled) {
-      _logger.info(
-        "Stopping ML model download retry because local indexing is disabled",
-      );
-      await _cancelModelDownloadRetry();
-      return;
-    }
-    if (!(isLocalGalleryMode || await canUseHighBandwidth())) {
-      _logger.info(
-        "ML model download retry waiting for high bandwidth connectivity: "
-        "$connections",
-      );
-      return;
-    }
-    _logger.info(
-      "High bandwidth connectivity available, retrying ML model download",
-    );
-    final onlyIndexingModels = _retryOnlyIndexingModels;
-    await _cancelModelDownloadRetry();
-    triggerModelsDownload(onlyIndexingModels: onlyIndexingModels);
-  }
-
-  Future<void> _cancelModelDownloadRetry() async {
-    final subscription = _modelDownloadRetrySubscription;
-    if (subscription == null) {
-      return;
-    }
-    _modelDownloadRetrySubscription = null;
-    _retryOnlyIndexingModels = true;
-    await subscription.cancel();
-  }
-
-  Future<void> _cancelModelDownloadRetryIfComplete() async {
-    if (_modelDownloadRetrySubscription == null) {
-      return;
-    }
-    if (areModelsDownloaded(onlyIndexingModels: _retryOnlyIndexingModels)) {
-      await _cancelModelDownloadRetry();
-    }
-  }
 }

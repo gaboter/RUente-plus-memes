@@ -5489,5 +5489,11 @@
     }
   },
   "notEnoughStorageTitle": "Not enough storage",
-  "notEnoughStorageBody": "You do not have enough free space on Ente to add new photos. Free up space or upgrade to keep adding."
+  "notEnoughStorageBody": "You do not have enough free space on Ente to add new photos. Free up space or upgrade to keep adding.",
+  "downloadModels": "Download models",
+  "downloadModelsDescription": "Smart search and face recognition need ML models (about {size}). They are downloaded once; after that everything works offline.",
+  "@downloadModelsDescription": {"placeholders": {"size": {"type": "String"}}},
+  "downloadingModels": "Downloading models...",
+  "modelDownloadFailed": "Could not download the models. Check your internet connection and try again.",
+  "modelsNotDownloaded": "Models are not downloaded"
 }

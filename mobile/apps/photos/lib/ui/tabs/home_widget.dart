@@ -4,7 +4,6 @@ import "dart:io";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:flutter/scheduler.dart";
-import "package:flutter/services.dart";
 import "package:flutter_local_notifications/flutter_local_notifications.dart";
 import "package:logging/logging.dart";
 import "package:media_extension/media_extension_action_types.dart";
@@ -54,6 +53,7 @@ import "package:photos/ui/home/grant_permissions_widget.dart";
 import "package:photos/ui/home/header_widget.dart";
 import "package:photos/ui/home/home_bottom_nav_bar.dart";
 import "package:photos/ui/home/home_gallery_widget.dart";
+import "package:photos/ui/memes/meme_preview_page.dart";
 import "package:photos/ui/rewind/entry/rewind_entry.dart";
 import "package:photos/ui/rituals/ritual_camera_page.dart";
 import "package:photos/ui/rituals/ritual_page.dart";
@@ -862,6 +862,11 @@ class _HomeWidgetState extends State<HomeWidget> {
     if (payload != null) {
       debugPrint('notification payload: $payload');
       final uri = Uri.tryParse(payload);
+      if (uri != null && uri.host.toLowerCase() == "memes") {
+        // ignore: unawaited_futures
+        AppNavigationService.instance.pushPage(const MemePreviewPage());
+        return;
+      }
       if (uri != null && uri.host.toLowerCase() == "rewind") {
         await RewindEntry.openWhenReady(context);
         return;

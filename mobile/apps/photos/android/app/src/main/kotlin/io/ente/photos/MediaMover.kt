@@ -1,0 +1,191 @@
+package io.ente.photos
+
+import android.app.Activity
+import android.app.RecoverableSecurityException
+import android.content.ContentUris
+import android.content.ContentValues
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.FragmentActivity
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.util.concurrent.Executors
+
+/**
+ * Moves media files between folders through MediaStore (Gallery Mem memes).
+ *
+ * Files keep their MediaStore id because only RELATIVE_PATH changes, so the
+ * gallery's index and embeddings stay attached to them.
+ */
+class MediaMover(private val activity: FragmentActivity, messenger: BinaryMessenger) :
+    MethodChannel.MethodCallHandler {
+
+    private val channel = MethodChannel(messenger, CHANNEL)
+    private val executor = Executors.newSingleThreadExecutor()
+    private var pendingConsent: ((Boolean) -> Unit)? = null
+    private val consentLauncher: ActivityResultLauncher<IntentSenderRequest> =
+        activity.registerForActivityResult(
+            ActivityResultContracts.StartIntentSenderForResult(),
+        ) { result ->
+            val callback = pendingConsent
+            pendingConsent = null
+            callback?.invoke(result.resultCode == Activity.RESULT_OK)
+        }
+
+    init {
+        channel.setMethodCallHandler(this)
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "relativePaths" -> {
+                val ids = call.argument<List<String>>("ids").orEmpty()
+                executor.execute {
+                    val paths = ids.associateWith { relativePath(it) }
+                    activity.runOnUiThread { result.success(paths) }
+                }
+            }
+            "move" -> {
+                val ids = call.argument<List<String>>("ids").orEmpty()
+                val target = call.argument<String>("relativePath")
+                if (target.isNullOrBlank()) {
+                    result.error("invalid_argument", "relativePath is required", null)
+                    return
+                }
+                move(ids, normalize(target), result)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun move(ids: List<String>, target: String, result: MethodChannel.Result) {
+        if (ids.isEmpty()) {
+            result.success(emptyMap<String, Boolean>())
+            return
+        }
+        val uris = ids.associateWith { uriFor(it) }
+        val finish = { granted: Boolean ->
+            if (!granted) {
+                result.success(ids.associateWith { false })
+            } else {
+                executor.execute {
+                    val moved = uris.mapValues { (id, uri) -> update(id, uri, target) }
+                    activity.runOnUiThread { result.success(moved) }
+                }
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val request = MediaStore.createWriteRequest(
+                    activity.contentResolver,
+                    uris.values.toList(),
+                )
+                requestConsent(IntentSenderRequest.Builder(request.intentSender).build(), finish)
+            } catch (e: Exception) {
+                result.error("write_request_failed", e.message, null)
+            }
+        } else {
+            finish(true)
+        }
+    }
+
+    private fun requestConsent(request: IntentSenderRequest, onResult: (Boolean) -> Unit) {
+        if (pendingConsent != null) {
+            onResult(false)
+            return
+        }
+        pendingConsent = onResult
+        consentLauncher.launch(request)
+    }
+
+    /** Returns true when the file now lives in [target]. Runs off the UI thread. */
+    private fun update(id: String, uri: Uri, target: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return legacyMove(id, target)
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.RELATIVE_PATH, target)
+        }
+        return try {
+            activity.contentResolver.update(uri, values, null, null) > 0
+        } catch (e: SecurityException) {
+            if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && e is RecoverableSecurityException) {
+                // Android 10 asks for consent one file at a time.
+                val latch = java.util.concurrent.CountDownLatch(1)
+                var granted = false
+                activity.runOnUiThread {
+                    requestConsent(
+                        IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build(),
+                    ) {
+                        granted = it
+                        latch.countDown()
+                    }
+                }
+                latch.await()
+                granted && activity.contentResolver.update(uri, values, null, null) > 0
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyMove(id: String, target: String): Boolean {
+        val source = dataPath(id) ?: return false
+        val from = File(source)
+        val folder = File(Environment.getExternalStorageDirectory(), target)
+        if (!folder.exists() && !folder.mkdirs()) return false
+        var to = File(folder, from.name)
+        var index = 1
+        while (to.exists()) {
+            to = File(folder, "${from.nameWithoutExtension} ($index).${from.extension}")
+            index++
+        }
+        if (!from.renameTo(to)) return false
+        MediaScannerConnection.scanFile(activity, arrayOf(from.path, to.path), null, null)
+        return true
+    }
+
+    private fun relativePath(id: String): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val path = dataPath(id) ?: return null
+            val root = Environment.getExternalStorageDirectory().path
+            val parent = File(path).parent ?: return null
+            return normalize(parent.removePrefix(root))
+        }
+        return query(id, MediaStore.MediaColumns.RELATIVE_PATH)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun dataPath(id: String): String? = query(id, MediaStore.MediaColumns.DATA)
+
+    private fun query(id: String, column: String): String? = try {
+        activity.contentResolver.query(uriFor(id), arrayOf(column), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun uriFor(id: String): Uri =
+        ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toLong())
+
+    companion object {
+        const val CHANNEL = "gallerymem/media_mover"
+
+        fun normalize(path: String): String {
+            val trimmed = path.trim('/')
+            return "$trimmed/"
+        }
+    }
+}

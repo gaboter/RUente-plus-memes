@@ -1,4 +1,6 @@
-import "package:ente_components/theme/text_styles.dart";
+import "package:ente_components/ente_components.dart";
+import "package:ente_components/hugeicons.dart";
+import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:ente_ui/components/loading_widget.dart";
 import "package:fade_indexed_stack/fade_indexed_stack.dart";
@@ -14,6 +16,7 @@ import "package:photos/service_locator.dart";
 import "package:photos/states/all_sections_examples_state.dart";
 import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/components/banners/ml_progress_banner.dart";
+import "package:photos/ui/memes/meme_preview_page.dart";
 import "package:photos/ui/rewind/entry/rewind_search_ticket.dart";
 import "package:photos/ui/rituals/rituals_banner.dart";
 import "package:photos/ui/viewer/search/result/no_result_widget.dart";
@@ -289,6 +292,22 @@ class _AllSearchSectionsState extends State<AllSearchSections> {
               examplesFor(SectionType.magic),
               resultLimit: widget.previewLimits.magicResults,
             ),
+            if (hasGrantedMLConsent)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: searchTabSectionHorizontalPadding,
+                  vertical: 8,
+                ),
+                child: MenuComponent(
+                  title: context.strings.memesFind,
+                  leading: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedSmile,
+                    size: IconSizes.small,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => routeToPage(context, const MemePreviewPage()),
+                ),
+              ),
             if (!isLocalGalleryMode)
               _RitualsDiscoverySection(
                 resultLimit: widget.previewLimits.ritualResults,

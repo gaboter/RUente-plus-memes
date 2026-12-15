@@ -4,6 +4,7 @@ import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:ente_ui/pages/settings_search_page.dart";
 import "package:flutter/material.dart";
+import "package:photos/ui/memes/memes_settings_page.dart";
 import "package:photos/ui/settings/about/about_us_page.dart";
 import "package:photos/ui/settings/appearance/appearance_settings_page.dart";
 import "package:photos/ui/settings/inherited_settings_state.dart";
@@ -121,6 +122,13 @@ class _SettingsBody extends StatelessWidget {
           icon: HugeIcons.strokeRoundedMagicWand01,
           onTap: () async {
             await routeToPage(context, const MachineLearningSettingsPage());
+          },
+        ),
+        _buildMenuItem(
+          title: context.strings.memesTitle,
+          icon: HugeIcons.strokeRoundedSmile,
+          onTap: () async {
+            await routeToPage(context, const MemesSettingsPage());
           },
         ),
         _buildMenuItem(

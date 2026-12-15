@@ -1,0 +1,165 @@
+import "dart:convert";
+
+import "package:flutter/services.dart";
+import "package:logging/logging.dart";
+import "package:photos/models/file/file.dart";
+import "package:photos/services/sync/local_sync_service.dart";
+import "package:shared_preferences/shared_preferences.dart";
+
+/// One move operation, kept so it can be undone.
+class MemeMoveBatch {
+  final String id;
+  final DateTime time;
+  final String target;
+
+  /// MediaStore id -> relative path the file was moved from.
+  final Map<String, String> sources;
+
+  const MemeMoveBatch({
+    required this.id,
+    required this.time,
+    required this.target,
+    required this.sources,
+  });
+
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "time": time.millisecondsSinceEpoch,
+    "target": target,
+    "sources": sources,
+  };
+
+  static MemeMoveBatch fromJson(Map<String, dynamic> json) => MemeMoveBatch(
+    id: json["id"] as String,
+    time: DateTime.fromMillisecondsSinceEpoch(json["time"] as int),
+    target: json["target"] as String,
+    sources: (json["sources"] as Map<String, dynamic>).map(
+      (key, value) => MapEntry(key, value as String),
+    ),
+  );
+}
+
+class MemeMoveResult {
+  final int moved;
+  final int failed;
+  final MemeMoveBatch? batch;
+
+  const MemeMoveResult(this.moved, this.failed, this.batch);
+}
+
+/// Moves files into `Pictures/Memes` through MediaStore (see MediaMover.kt)
+/// and keeps a journal so every move can be undone.
+class MemeMoveService {
+  MemeMoveService._();
+
+  static final instance = MemeMoveService._();
+
+  static const memesRelativePath = "Pictures/Memes/";
+  static const _channel = MethodChannel("gallerymem/media_mover");
+  static const _kJournal = "memes.move_journal";
+  static const _maxJournalEntries = 50;
+
+  final _logger = Logger("MemeMoveService");
+
+  Future<List<MemeMoveBatch>> getJournal() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_kJournal);
+    if (raw == null) return [];
+    return [
+      for (final entry in jsonDecode(raw) as List)
+        MemeMoveBatch.fromJson(entry as Map<String, dynamic>),
+    ];
+  }
+
+  Future<void> _saveJournal(List<MemeMoveBatch> batches) async {
+    final kept = batches.take(_maxJournalEntries).toList();
+    await (await SharedPreferences.getInstance()).setString(
+      _kJournal,
+      jsonEncode([for (final batch in kept) batch.toJson()]),
+    );
+  }
+
+  /// Moves [files] into `Pictures/Memes`. Android may ask the user to allow
+  /// the change; files the user did not allow stay where they are.
+  Future<MemeMoveResult> moveToMemes(List<EnteFile> files) async {
+    final ids = [
+      for (final file in files)
+        if (file.localID != null) file.localID!,
+    ];
+    if (ids.isEmpty) return const MemeMoveResult(0, 0, null);
+
+    final sources = await _relativePaths(ids);
+    final moved = await _move(ids, memesRelativePath);
+    final movedIds = [
+      for (final id in ids)
+        if (moved[id] == true) id,
+    ];
+    MemeMoveBatch? batch;
+    if (movedIds.isNotEmpty) {
+      batch = MemeMoveBatch(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        time: DateTime.now(),
+        target: memesRelativePath,
+        sources: {
+          for (final id in movedIds) id: sources[id] ?? "Pictures/",
+        },
+      );
+      await _saveJournal([batch, ...await getJournal()]);
+    }
+    _logger.info("Moved ${movedIds.length} of ${ids.length} files to memes");
+    _refreshGallery();
+    return MemeMoveResult(movedIds.length, ids.length - movedIds.length, batch);
+  }
+
+  /// Moves the files of [batchId] back to their original folders.
+  Future<int> undo(String batchId) async {
+    final journal = await getJournal();
+    final batch = journal.where((b) => b.id == batchId).firstOrNull;
+    if (batch == null) return 0;
+    final byFolder = <String, List<String>>{};
+    batch.sources.forEach((id, folder) {
+      (byFolder[folder] ??= []).add(id);
+    });
+    final restored = <String>{};
+    for (final entry in byFolder.entries) {
+      final result = await _move(entry.value, entry.key);
+      restored.addAll(result.entries.where((e) => e.value).map((e) => e.key));
+    }
+    final remaining = Map.of(batch.sources)
+      ..removeWhere((id, _) => restored.contains(id));
+    await _saveJournal([
+      for (final b in journal)
+        if (b.id != batchId)
+          b
+        else if (remaining.isNotEmpty)
+          MemeMoveBatch(
+            id: b.id,
+            time: b.time,
+            target: b.target,
+            sources: remaining,
+          ),
+    ]);
+    _logger.info("Undid ${restored.length} of ${batch.sources.length} moves");
+    _refreshGallery();
+    return restored.length;
+  }
+
+  Future<Map<String, String?>> _relativePaths(List<String> ids) async {
+    final result = await _channel.invokeMapMethod<String, String?>(
+      "relativePaths",
+      {"ids": ids},
+    );
+    return result ?? {};
+  }
+
+  Future<Map<String, bool>> _move(List<String> ids, String relativePath) async {
+    final result = await _channel.invokeMapMethod<String, bool>("move", {
+      "ids": ids,
+      "relativePath": relativePath,
+    });
+    return result ?? {};
+  }
+
+  void _refreshGallery() {
+    LocalSyncService.instance.sync().ignore();
+  }
+}

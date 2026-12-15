@@ -688,6 +688,14 @@ impl MlStore {
         Ok(self.inner.delete_clip(&file_ids)?)
     }
 
+    /// CLIP embeddings of the given files for the current CLIP model version.
+    pub fn get_clip_embeddings(&self, file_ids: Vec<i64>) -> Result<Vec<ClipEmbedding>, MlDbError> {
+        Ok(self
+            .inner
+            .db()
+            .get_clip_embeddings_for_file_ids(&file_ids, ml_db::CLIP_ML_VERSION)?)
+    }
+
     pub fn delete_all_clip(&self) -> Result<(), MlDbError> {
         Ok(self.inner.delete_all_clip()?)
     }

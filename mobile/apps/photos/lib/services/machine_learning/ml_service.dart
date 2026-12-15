@@ -23,6 +23,7 @@ import "package:photos/models/ml/face/face.dart";
 import "package:photos/models/ml/ml_versions.dart";
 import "package:photos/module/download/file.dart";
 import "package:photos/service_locator.dart";
+import "package:photos/services/language_service.dart";
 import "package:photos/services/machine_learning/face_ml/face_clustering/face_clustering.dart";
 import "package:photos/services/machine_learning/face_ml/face_clustering/face_clustering_service.dart";
 import "package:photos/services/machine_learning/face_ml/face_clustering/graph_face_clustering.dart";
@@ -34,6 +35,8 @@ import "package:photos/services/machine_learning/ml_process_lock.dart";
 import "package:photos/services/machine_learning/ml_result.dart";
 import "package:photos/services/machine_learning/ml_run_control.dart";
 import "package:photos/services/machine_learning/semantic_search/semantic_search_service.dart";
+import "package:photos/services/memes/meme_classifier_service.dart";
+import "package:photos/services/notification_service.dart";
 import "package:photos/services/search_service.dart";
 import "package:photos/services/video_preview_service.dart";
 import "package:photos/src/rust/api/ml_db_api.dart" show RegroupPolicy;
@@ -636,6 +639,23 @@ class MLService {
       if (control.stopRequested) {
         _logRunStopped(control, "after post-run person sync");
         return MlRunDisposition.stopped;
+      }
+      if (caughtUp && !isProcessBg) {
+        unawaited(
+          MemeClassifierService.instance.runAutoDetection(
+            notify: (count) async {
+              final strings = await LanguageService.locals;
+              await NotificationService.instance.showNotification(
+                strings.memesNotificationTitle,
+                strings.memesNotificationBody(count: count),
+                id: 2718281828 % 0x7fffffff,
+                channelID: "memes",
+                channelName: strings.memesTitle,
+                payload: "gallerymem://memes",
+              );
+            },
+          ),
+        );
       }
       if (_mlControllerStatus == true) {
         await magicCacheService.updateCache(forced: force);

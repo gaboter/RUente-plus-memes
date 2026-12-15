@@ -335,6 +335,10 @@ class SemanticSearchService {
     }
   }
 
+  /// Embeds [text] with the CLIP text model (L2-normalized, cached).
+  /// Throws [ModelsNotDownloadedException] when the models are missing.
+  Future<List<double>> embedText(String text) => _getTextEmbedding(text);
+
   Future<List<double>> _getTextEmbedding(String query) async {
     _logger.info("Searching for ${kDebugMode ? query : ''}");
     final cachedResult = _queryEmbeddingCache.get(query);

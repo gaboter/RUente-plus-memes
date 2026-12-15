@@ -16,7 +16,6 @@ import "package:photos/gateways/files/file_data_gateway.dart";
 import "package:photos/gateways/files/file_magic_gateway.dart";
 import "package:photos/gateways/files/file_upload_gateway.dart";
 import "package:photos/gateways/files/files_gateway.dart";
-import "package:photos/gateways/push/push_gateway.dart";
 import "package:photos/gateways/social/social_gateway.dart";
 import "package:photos/gateways/trash/trash_gateway.dart";
 import "package:photos/gateways/users/users_gateway.dart";
@@ -295,12 +294,6 @@ InstallSourceService get installSourceService {
     getToken: Configuration.instance.getToken,
   );
   return _installSourceService!;
-}
-
-PushGateway? _pushGateway;
-PushGateway get pushGateway {
-  _pushGateway ??= PushGateway(ServiceLocator.instance.enteDio);
-  return _pushGateway!;
 }
 
 SocialGateway? _socialGateway;

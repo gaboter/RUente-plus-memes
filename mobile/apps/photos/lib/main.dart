@@ -12,7 +12,6 @@ import "package:ente_lock_screen/ui/lock_screen.dart";
 import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:ente_ui/theme/theme_config.dart" as ente_ui;
-import 'package:flutter/foundation.dart';
 import "package:flutter/gestures.dart";
 import 'package:flutter/material.dart';
 import "package:flutter/rendering.dart";
@@ -26,7 +25,6 @@ import "package:package_info_plus/package_info_plus.dart";
 import 'package:path_provider/path_provider.dart';
 import 'package:photos/app.dart';
 import 'package:photos/core/configuration.dart';
-import 'package:photos/core/constants.dart';
 import 'package:photos/core/error-reporting/super_logging.dart';
 import 'package:photos/core/errors.dart';
 import 'package:photos/core/event_bus.dart';
@@ -55,7 +53,6 @@ import 'package:photos/services/memory_share_service.dart';
 import "package:photos/services/notification_service.dart";
 import "package:photos/services/photos_contacts_service.dart";
 import "package:photos/services/process_activity.dart";
-import 'package:photos/services/push_service.dart';
 import "package:photos/services/rewind/rewind_2025_leftovers.dart";
 import 'package:photos/services/search_service.dart';
 import 'package:photos/services/social_notification_coordinator.dart';
@@ -101,7 +98,6 @@ const kBGProcessingTaskMLSelfStopAndroid = Duration(minutes: 8);
 bool isProcessBg = true;
 bool isIOSBackgroundRefresh = false;
 bool _stopHearBeat = false;
-bool _isSyncInitialized = false;
 bool _isRustInitialized = false;
 Future<void>? _rustInitFuture;
 late final photos_rust_log.LogSinkGuard _photosRustLogSinkGuard;
@@ -359,7 +355,6 @@ Future<void> _runMinimally(
     await LocalSyncService.instance.init(prefs);
     RemoteSyncService.instance.init(prefs);
     await SyncService.instance.init(prefs);
-    _isSyncInitialized = true;
 
     await UserService.instance.init();
     SocialNotificationCoordinator.instance.init(prefs);
@@ -566,7 +561,6 @@ Future<void> _init(
     PersonService.init(entityService, MLDataDB.instance, preferences);
     _logger.info("SyncService init $tlog");
     await SyncService.instance.init(preferences);
-    _isSyncInitialized = true;
     _logger.info("SyncService init done $tlog");
     if (!isBackground && flagService.librarySharing) {
       unawaited(librarySharingService.init());
@@ -586,8 +580,7 @@ Future<void> _init(
       await _scheduleFGHomeWidgetSync();
     }
 
-    PushService.instance.init(onBackgroundPush: _handleBackgroundPush).ignore();
-    _logger.info("PushService/HomeWidget done $tlog");
+    _logger.info("HomeWidget done $tlog");
     unawaited(MLService.instance.init());
     try {
       await PersonService.instance.refreshPersonCache();
@@ -708,16 +701,12 @@ Future<void> _sync(String caller) async {
 Future runWithLogs(
   Function() function, {
   String prefix = "",
-  Duration? sentryInitTimeout,
 }) async {
   await SuperLogging.main(
     LogConfig(
       body: function,
       logDirPath: (await getApplicationSupportDirectory()).path + "/logs",
       maxLogFiles: 5,
-      sentryDsn: kDebugMode ? sentryDebugDSN : sentryDSN,
-      tunnel: sentryTunnel,
-      sentryInitTimeout: sentryInitTimeout,
       enableInDebugMode: true,
       prefix: prefix,
     ),
@@ -770,45 +759,6 @@ Future<void> _scheduleFGSync(String caller) async {
   Future.delayed(kFGSyncFrequency, () async {
     unawaited(_scheduleFGSync('fgSyncCron'));
   });
-}
-
-Future<void> _handleBackgroundPush(Object message) async {
-  final bool isRunningInFG = await isForegroundEngineActive();
-  final bool isInForeground = AppLifecycleService.instance.isForeground;
-  if (isRunningInFG) {
-    _logger.info(
-      "Background push received when app is alive and runningInFG: $isRunningInFG inForeground: $isInForeground",
-    );
-    if (PushService.shouldSync(message)) {
-      _logger.info("Foreground is active, skipping background sync from push");
-    }
-  } else if (!isProcessBg) {
-    // This engine already ran SuperLogging.main: re-entering runWithLogs here
-    // would attach a duplicate log listener and clobber the log prefix.
-    _logger.info("Background push received in backgrounded main engine");
-    if (PushService.shouldSync(message)) {
-      await _sync('firebaseBgSyncMainEngine');
-    }
-  } else {
-    runWithLogs(() async {
-      _logger.info("Background push received, no active foreground");
-
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(
-        kLastBGTaskHeartBeatTime,
-        DateTime.now().microsecondsSinceEpoch,
-      );
-
-      if (!_isSyncInitialized) {
-        await _init(true, via: 'firebasePush');
-      } else {
-        _logger.info("Skipping background init; sync already initialized");
-      }
-      if (PushService.shouldSync(message)) {
-        await _sync('firebaseBgSyncNoActiveProcess');
-      }
-    }, prefix: "[fbg]").ignore();
-  }
 }
 
 Future<void> _logFGHeartBeatInfo(SharedPreferences prefs) async {

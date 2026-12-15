@@ -1,8 +1,9 @@
 # Gallery Mem
 
 Офлайн-галерея фото и видео для Android: без аккаунта, без облака и без
-телеметрии. Лента по датам, альбомы (папки устройства), Memories, поиск
-лиц и умный поиск по смыслу работают прямо на телефоне.
+телеметрии. Лента по датам, альбомы (папки устройства), Memories, лица,
+умный поиск по смыслу на русском и английском и автосортировка мемов
+работают прямо на телефоне.
 
 Gallery Mem — форк [Ente Photos](https://github.com/ente/ente)
 (мобильное приложение Photos из монорепозитория Ente), распространяется по
@@ -19,21 +20,30 @@ Gallery Mem — форк [Ente Photos](https://github.com/ente/ente)
   «Скачать модели» в *Настройки → Машинное обучение*. Разрешение INTERNET
   оставлено только ради этой загрузки.
 - Своё имя, иконка и applicationId `com.gallerymem.app`.
+- Поиск по смыслу на мультиязычном CLIP (M-CLIP) вместо англоязычного
+  MobileCLIP; при смене модели индекс автоматически пересобирается.
+- Мемы (*Настройки → Мемы*): классификатор «мем / не мем» поверх
+  CLIP-эмбеддингов (zero-shot по русским и английским промптам +
+  логистическая регрессия, дообучаемая на ваших ответах на телефоне),
+  экран предпросмотра с галочками, перенос в `Pictures/Memes` через
+  MediaStore с журналом и отменой, автозапуск после индексации и вопрос
+  «Это мем?» в шторке для новых скачанных картинок (Да / Нет, смахивание =
+  нет).
 
 ## Модели
 
-Модели не входят в APK и скачиваются один раз по кнопке (~250 МБ):
+Модели не входят в APK и скачиваются один раз по кнопке (~270 МБ):
 
 | Назначение | Файл | Источник |
 |---|---|---|
-| Поиск по смыслу (изображение) | `mobileclip_s2_image_gelu_opset20.onnx` | models.ente.com (Apple MobileCLIP S2) |
-| Поиск по смыслу (текст) | `mobileclip_s2_text_opset18_quant.onnx` + `bpe_simple_vocab_16e6.txt` | models.ente.com |
+| Поиск по смыслу (изображение) | `mclip_vit_b32_image_int8.onnx` | релиз [`models-mclip-v1`](https://github.com/gaboter/RUente-plus-memes/releases/tag/models-mclip-v1): OpenAI CLIP ViT-B/32 (MIT), int8 |
+| Поиск по смыслу (текст, мультиязычный) | `mclip_text_multilingual_int8.onnx` + `mclip_text_tokenizer.json` | тот же релиз: sentence-transformers `clip-ViT-B-32-multilingual-v1` (Apache-2.0), int8 |
 | Обнаружение лиц | `yolov5s_face_640_640_static_b1.onnx` | models.ente.com |
 | Эмбеддинги лиц | `mobilefacenet_portable_static_b1.onnx` | models.ente.com |
 
 Каталог моделей с размерами и SHA-256: `rust/crates/ml/src/assets.rs`.
-Замена CLIP на мультиязычную модель для русского поиска — следующий этап
-(см. [OFFLINE_PLAN.md](OFFLINE_PLAN.md)).
+Почему M-CLIP: сравнение с SigLIP 2 / SigLIP multilingual на реальных
+фото и русских запросах — в [OFFLINE_PLAN.md](OFFLINE_PLAN.md).
 
 ## Сборка
 

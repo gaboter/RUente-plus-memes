@@ -36,36 +36,38 @@ const fn category(
     }
 }
 
+// Thresholds recalibrated for M-CLIP (Gallery Mem): MobileCLIP 0.18 -> 0.247,
+// 0.20 -> 0.255.
 pub static CATEGORIES: [Category; 16] = [
-    category("Identity", "identity documents and cards", 0.20, false),
-    category("Screenshots", "screenshots", 0.18, false),
+    category("Identity", "identity documents and cards", 0.255, false),
+    category("Screenshots", "screenshots", 0.247, false),
     category(
         "QR Codes",
         "image containing a black and white QR code",
-        0.20,
+        0.255,
         false,
     ),
-    category("Receipts", "receipts, bills and invoices", 0.20, true),
+    category("Receipts", "receipts, bills and invoices", 0.255, true),
     category(
         "Notes",
         "screenshots of digital notes, photos of notebook and whiteboards",
-        0.20,
+        0.255,
         true,
     ),
-    category("Memes", "memes", 0.18, true),
-    category("Visiting Cards", "business card", 0.20, false),
-    category("Babies", "photo of toddler", 0.20, true),
-    category("Pets", "photos of pets", 0.20, true),
-    category("Selfies", "selfie", 0.18, true),
-    category("Wallpapers", "high resolution hd wallpaper", 0.18, false),
-    category("Food", "photo of food", 0.20, true),
-    category("Celebrations", "celebration with friends", 0.20, true),
-    category("Sunset", "photo of setting sun", 0.20, true),
-    category("Hills", "photo of mountains or hills", 0.20, true),
+    category("Memes", "memes", 0.247, true),
+    category("Visiting Cards", "business card", 0.255, false),
+    category("Babies", "photo of toddler", 0.255, true),
+    category("Pets", "photos of pets", 0.255, true),
+    category("Selfies", "selfie", 0.247, true),
+    category("Wallpapers", "high resolution hd wallpaper", 0.247, false),
+    category("Food", "photo of food", 0.255, true),
+    category("Celebrations", "celebration with friends", 0.255, true),
+    category("Sunset", "photo of setting sun", 0.255, true),
+    category("Hills", "photo of mountains or hills", 0.255, true),
     category(
         "Greenery",
         "outdoor photo of trees, leaves, flowers",
-        0.20,
+        0.255,
         true,
     ),
 ];
@@ -129,6 +131,6 @@ mod tests {
         assert_eq!(included(screenshots), [true, false, true, true]);
         assert_eq!(included(receipts), [true, true, true, true]);
         assert_eq!(screenshots.query().query, "screenshots");
-        assert_eq!(screenshots.query().minimum_similarity, 0.18);
+        assert_eq!(screenshots.query().minimum_similarity, 0.247);
     }
 }

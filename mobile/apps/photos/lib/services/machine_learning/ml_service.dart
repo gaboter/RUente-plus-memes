@@ -33,6 +33,7 @@ import "package:photos/services/machine_learning/ml_model_download_service.dart"
 import "package:photos/services/machine_learning/ml_process_lock.dart";
 import "package:photos/services/machine_learning/ml_result.dart";
 import "package:photos/services/machine_learning/ml_run_control.dart";
+import "package:photos/services/machine_learning/semantic_search/semantic_search_service.dart";
 import "package:photos/services/search_service.dart";
 import "package:photos/services/video_preview_service.dart";
 import "package:photos/src/rust/api/ml_db_api.dart" show RegroupPolicy;
@@ -124,6 +125,12 @@ class MLService {
       return;
     }
     _logger.info("init called");
+
+    try {
+      await SemanticSearchService.instance.ensureIndexMatchesModel();
+    } catch (e, s) {
+      _logger.severe("Failed to migrate CLIP index to the current model", e, s);
+    }
 
     await checkDeviceTotalRAM();
 

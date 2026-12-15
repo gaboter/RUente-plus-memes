@@ -632,6 +632,11 @@ impl BackendSession for LiteRtSession {
             let (dims, nchw_dims) = match named.data {
                 NamedInputData::F32(_) => Self::adapt_input_shape(&self.inputs[slot], named.shape)?,
                 NamedInputData::BoolScalar(_) => (to_i32_dims(named.shape)?, None),
+                NamedInputData::I64(_) => {
+                    return Err(SessionRunError::Terminal(MlError::Runtime(
+                        "LiteRT does not support i64 named inputs".to_string(),
+                    )));
+                }
             };
             desired_dims[slot] = dims;
             matched_inputs[slot] = Some(MatchedNamedInput { named, nchw_dims });
@@ -652,6 +657,11 @@ impl BackendSession for LiteRtSession {
                 }
                 NamedInputData::F32(values) => {
                     encode_named_f32(self.inputs[slot].element_type, values, nchw_dims)?
+                }
+                NamedInputData::I64(_) => {
+                    return Err(SessionRunError::Terminal(MlError::Runtime(
+                        "LiteRT does not support i64 named inputs".to_string(),
+                    )));
                 }
             };
             self.input_buffers[slot]

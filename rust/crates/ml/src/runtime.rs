@@ -186,11 +186,10 @@ impl<'a> MlRuntimeView<'a> {
 
 fn default_execution_mode(model: Model) -> inference::ExecutionMode {
     match model {
-        Model::FaceDetection | Model::FaceEmbedding | Model::ClipImage => {
-            inference::ExecutionMode::GpuPreferred
-        }
-        // Accelerators heavily partition the quantized CLIP text graph.
-        Model::ClipText => inference::ExecutionMode::CpuOnly,
+        Model::FaceDetection | Model::FaceEmbedding => inference::ExecutionMode::GpuPreferred,
+        // Both M-CLIP towers are dynamically quantized (MatMulInteger), which
+        // GPU providers would heavily partition; run them on the CPU.
+        Model::ClipImage | Model::ClipText => inference::ExecutionMode::CpuOnly,
         // Pet models have device-specific FP16 failures.
         Model::PetFaceDetection
         | Model::PetFaceEmbeddingDog

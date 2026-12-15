@@ -12,8 +12,10 @@ use crate::{
     types::ClipResult,
 };
 
-pub(super) const CLIP_IMAGE_INPUT_SIZE: usize = 256;
-pub(super) const CLIP_TEXT_TOKEN_COUNT: usize = 77;
+/// M-CLIP image tower (OpenAI CLIP ViT-B/32) input size.
+pub(super) const CLIP_IMAGE_INPUT_SIZE: usize = 224;
+/// Maximum WordPiece tokens for the multilingual text tower.
+pub(super) const CLIP_TEXT_MAX_TOKENS: usize = 128;
 
 pub(super) fn finish_embedding(
     name: &str,

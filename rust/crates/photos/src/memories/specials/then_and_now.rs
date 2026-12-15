@@ -12,7 +12,8 @@ use crate::ml_store::Result;
 
 const SPOT_RADIUS_KM: f64 = 0.1;
 const MINIMUM_YEARS_APART: i32 = 2;
-const SAME_SCENE_SIMILARITY: f32 = 0.85;
+// M-CLIP image-image calibration (was 0.85 for MobileCLIP).
+const SAME_SCENE_SIMILARITY: f32 = 0.89;
 const SAME_PHOTO_SIMILARITY: f32 = 0.97;
 const PHOTOS_PER_VISIT: usize = 20;
 const VISITS_PER_END: usize = 6;

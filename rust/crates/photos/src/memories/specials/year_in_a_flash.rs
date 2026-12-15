@@ -12,7 +12,8 @@ const FRAMES: usize = 90;
 const MINIMUM_DAYS: usize = 40;
 const MINIMUM_MONTHS: usize = 8;
 const YEAR_COOLDOWN_DAYS: i64 = 120;
-const REPEATED_SCENE_SIMILARITY: f32 = 0.8;
+// M-CLIP image-image calibration (was 0.8 for MobileCLIP).
+const REPEATED_SCENE_SIMILARITY: f32 = 0.86;
 
 pub(super) fn memory(
     photos: &[Photo],

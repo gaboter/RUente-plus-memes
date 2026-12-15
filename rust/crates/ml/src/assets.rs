@@ -11,18 +11,32 @@ use super::models::{self, Model, ModelPaths};
 const MODELS: &str = "models";
 const DESKTOP_VERIFICATION_RECEIPT: &str = ".photos-model-sha256";
 
+/// Ente's model host (face and pet models).
+const ENTE_MODELS_URL: &str = "https://models.ente.com";
+/// Gallery Mem's own model release (multilingual CLIP, int8).
+const GALLERY_MEM_MODELS_URL: &str =
+    "https://github.com/gaboter/RUente-plus-memes/releases/download/models-mclip-v1";
+
+// Multilingual CLIP (M-CLIP) text tower: multilingual DistilBERT + projection,
+// distilled into OpenAI CLIP ViT-B/32 space; dynamically quantized to int8.
 const CLIP_TEXT_MODEL_FILE: ModelAssetFile = ModelAssetFile {
-    name: "mobileclip_s2_text_opset18_quant.onnx",
-    size: 67_144_712,
-    sha256: "d92f33dfcff83077fc2e0d3414250710efbb51795dfd89767bdbefb5fdc47322",
+    name: "mclip_text_multilingual_int8.onnx",
+    size: 135_561_257,
+    sha256: "42cb15356244b51c283ecaf62d68b5a4068e585dc427aa42c3e9ec419e0bf52a",
 };
+// WordPiece tokenizer for the text tower. The field and path keep the
+// historical "vocab" name.
 const CLIP_TEXT_VOCAB_FILE: ModelAssetFile = ModelAssetFile {
-    name: "bpe_simple_vocab_16e6.txt",
-    size: 3_194_984,
-    sha256: "67603cfda2e032ad77b5f8808af37789d590db664b26df8705d2bf8b3c553fc8",
+    name: "mclip_text_tokenizer.json",
+    size: 2_919_615,
+    sha256: "2559494e39f3b9db569650f75dd5cee79571a63950be9f4d52bafb453fe6e793",
 };
 
-const RETIRED_MODEL_KEYS: &[&str] = &[];
+/// Asset keys of models that were replaced; their files are deleted.
+const RETIRED_MODEL_KEYS: &[&str] = &[
+    "mobileclip_s2_image_gelu_opset20",
+    "mobileclip_s2_text_opset18_quant",
+];
 
 const RETIRED_LEGACY_MODEL_FILES: &[&str] = &[
     "clip-image-vit-32-float32.onnx",
@@ -63,7 +77,7 @@ fn model_asset(model: Model) -> Asset {
             .iter()
             .map(|file| AssetFile {
                 name: file.name.to_string(),
-                url: format!("https://models.ente.com/{}", file.name),
+                url: format!("{}/{}", spec.base_url, file.name),
                 size: file.size,
                 sha256: file.sha256.to_string(),
             })
@@ -201,6 +215,13 @@ pub async fn download_mobile_models(
     run_pets: bool,
     mut on_progress: impl FnMut(MobileModelProgress) + Send,
 ) -> Result<(), DownloadError> {
+    let retired_keys = RETIRED_MODEL_KEYS
+        .iter()
+        .map(|key| model_key(key))
+        .collect::<Vec<_>>();
+    if let Err(error) = store.remove_keys(&retired_keys) {
+        log::warn!("Failed to remove retired model assets: {error}");
+    }
     let models = mobile_models(indexing, clip_text, run_pets);
     let assets: Vec<Asset> = models.iter().map(|&model| model_asset(model)).collect();
     ensure_mobile_models(store, legacy_dir, &assets, |update| {
@@ -327,6 +348,7 @@ fn model_asset_spec(model: Model) -> ModelAssetSpec {
     match model {
         Model::FaceDetection => ModelAssetSpec {
             key: "yolov5s_face_640_640_static_b1",
+            base_url: ENTE_MODELS_URL,
             files: &[ModelAssetFile {
                 name: "yolov5s_face_640_640_static_b1.onnx",
                 size: 32_355_091,
@@ -335,6 +357,7 @@ fn model_asset_spec(model: Model) -> ModelAssetSpec {
         },
         Model::FaceEmbedding => ModelAssetSpec {
             key: "mobilefacenet_portable_static_b1",
+            base_url: ENTE_MODELS_URL,
             files: &[ModelAssetFile {
                 name: "mobilefacenet_portable_static_b1.onnx",
                 size: 5_278_803,
@@ -342,19 +365,22 @@ fn model_asset_spec(model: Model) -> ModelAssetSpec {
             }],
         },
         Model::ClipImage => ModelAssetSpec {
-            key: "mobileclip_s2_image_gelu_opset20",
+            key: "mclip_vit_b32_image_int8",
+            base_url: GALLERY_MEM_MODELS_URL,
             files: &[ModelAssetFile {
-                name: "mobileclip_s2_image_gelu_opset20.onnx",
-                size: 143_057_352,
-                sha256: "205a430af825e501c5138e5bb9abea942482a7a4fd4a680e98e47cf0830dce7e",
+                name: "mclip_vit_b32_image_int8.onnx",
+                size: 95_846_329,
+                sha256: "84e59d28becc588e9077a7dfcaf51dfdd9fe283e5a1da03b273f75508d78e673",
             }],
         },
         Model::ClipText => ModelAssetSpec {
-            key: "mobileclip_s2_text_opset18_quant",
+            key: "mclip_text_multilingual_int8",
+            base_url: GALLERY_MEM_MODELS_URL,
             files: &[CLIP_TEXT_MODEL_FILE, CLIP_TEXT_VOCAB_FILE],
         },
         Model::PetFaceDetection => ModelAssetSpec {
             key: "yolov5s_pet_face_fp16_V2",
+            base_url: ENTE_MODELS_URL,
             files: &[ModelAssetFile {
                 name: "yolov5s_pet_face_fp16_V2.onnx",
                 size: 14_758_020,
@@ -363,6 +389,7 @@ fn model_asset_spec(model: Model) -> ModelAssetSpec {
         },
         Model::PetFaceEmbeddingDog => ModelAssetSpec {
             key: "dog_face_embedding128",
+            base_url: ENTE_MODELS_URL,
             files: &[ModelAssetFile {
                 name: "dog_face_embedding128.onnx",
                 size: 4_141_071,
@@ -371,6 +398,7 @@ fn model_asset_spec(model: Model) -> ModelAssetSpec {
         },
         Model::PetFaceEmbeddingCat => ModelAssetSpec {
             key: "cat_face_embedding128",
+            base_url: ENTE_MODELS_URL,
             files: &[ModelAssetFile {
                 name: "cat_face_embedding128.onnx",
                 size: 4_141_071,
@@ -379,6 +407,7 @@ fn model_asset_spec(model: Model) -> ModelAssetSpec {
         },
         Model::PetBodyDetection => ModelAssetSpec {
             key: "yolov5s_object_fp16",
+            base_url: ENTE_MODELS_URL,
             files: &[ModelAssetFile {
                 name: "yolov5s_object_fp16.onnx",
                 size: 14_987_107,
@@ -387,6 +416,7 @@ fn model_asset_spec(model: Model) -> ModelAssetSpec {
         },
         Model::PetBodyEmbeddingDog => ModelAssetSpec {
             key: "dog_body_embedding192",
+            base_url: ENTE_MODELS_URL,
             files: &[ModelAssetFile {
                 name: "dog_body_embedding192.onnx",
                 size: 4_569_361,
@@ -395,6 +425,7 @@ fn model_asset_spec(model: Model) -> ModelAssetSpec {
         },
         Model::PetBodyEmbeddingCat => ModelAssetSpec {
             key: "cat_body_embedding192",
+            base_url: ENTE_MODELS_URL,
             files: &[ModelAssetFile {
                 name: "cat_body_embedding192.onnx",
                 size: 4_569_361,
@@ -406,6 +437,7 @@ fn model_asset_spec(model: Model) -> ModelAssetSpec {
 
 struct ModelAssetSpec {
     key: &'static str,
+    base_url: &'static str,
     files: &'static [ModelAssetFile],
 }
 

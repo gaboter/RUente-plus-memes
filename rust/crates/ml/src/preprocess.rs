@@ -13,6 +13,9 @@ use crate::{
 pub(crate) const YOLO_INPUT_SIZE: usize = 640;
 const PAD_VALUE: f32 = 114.0;
 const NORMALIZATION_SCALE: f32 = 1.0 / 255.0;
+// OpenAI CLIP normalization used by the M-CLIP image tower.
+const CLIP_MEAN: [f32; 3] = [0.481_454_66, 0.457_827_5, 0.408_210_73];
+const CLIP_STD: [f32; 3] = [0.268_629_54, 0.261_302_6, 0.275_777_1];
 
 pub(crate) struct YoloInput {
     pub(crate) tensor: PreparedF32Input,
@@ -169,7 +172,7 @@ pub(crate) fn preprocess_clip(decoded: &DecodedImage) -> MlResult<Vec<f32>> {
     );
     let mut resizer = Resizer::new();
     let options = ResizeOptions::new()
-        .resize_alg(ResizeAlg::Convolution(FilterType::Bilinear))
+        .resize_alg(ResizeAlg::Convolution(FilterType::CatmullRom))
         .crop(crop_left, crop_top, crop_width, crop_height);
     resizer
         .resize(&src_image, &mut resized_image, Some(&options))
@@ -185,9 +188,10 @@ pub(crate) fn preprocess_clip(decoded: &DecodedImage) -> MlResult<Vec<f32>> {
         for x in 0..CLIP_IMAGE_INPUT_SIZE {
             let src_idx = (y * CLIP_IMAGE_INPUT_SIZE + x) * 3;
             let dst_idx = y * CLIP_IMAGE_INPUT_SIZE + x;
-            output[dst_idx] = resized[src_idx] as f32 * NORMALIZATION_SCALE;
-            output[dst_idx + green_offset] = resized[src_idx + 1] as f32 * NORMALIZATION_SCALE;
-            output[dst_idx + blue_offset] = resized[src_idx + 2] as f32 * NORMALIZATION_SCALE;
+            for (channel, offset) in [0, green_offset, blue_offset].into_iter().enumerate() {
+                let value = resized[src_idx + channel] as f32 * NORMALIZATION_SCALE;
+                output[dst_idx + offset] = (value - CLIP_MEAN[channel]) / CLIP_STD[channel];
+            }
         }
     }
 

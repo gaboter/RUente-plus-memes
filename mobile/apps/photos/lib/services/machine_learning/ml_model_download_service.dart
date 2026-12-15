@@ -12,7 +12,7 @@ import "package:photos/src/rust/api/ml_indexing_api.dart" as rust_ml;
 import "package:synchronized/synchronized.dart";
 
 /// Approximate total size of the models fetched by "Download models".
-const kModelDownloadSizeLabel = "250 MB";
+const kModelDownloadSizeLabel = "270 MB";
 
 class MLModelDownloadService {
   final _logger = Logger("MLModelDownloadService");

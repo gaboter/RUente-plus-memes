@@ -13,7 +13,8 @@ const DEFAULT_SELECTION_SIZE: usize = 10;
 const TOP_MATCHES: usize = 50;
 const TOP_SCORES_PERCENT: usize = 30;
 const BURST_WINDOW: u64 = MICROS_PER_MINUTE as u64;
-const NEAR_DUPLICATE_SIMILARITY: f32 = 0.80;
+// M-CLIP image-image calibration (was 0.80 for MobileCLIP).
+const NEAR_DUPLICATE_SIMILARITY: f32 = 0.86;
 const FACE_WEIGHT_SCORE: f64 = 1000.0;
 
 pub(super) struct Selector<'s> {

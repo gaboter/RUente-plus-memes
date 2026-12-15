@@ -9,7 +9,8 @@ use super::selector::Selector;
 use super::signals::Signals;
 use crate::ml_store::Result;
 
-const MATCH_SIMILARITY: f32 = 0.225;
+// M-CLIP calibration (was 0.225 for MobileCLIP).
+const MATCH_SIMILARITY: f32 = 0.265;
 const MINIMUM_MATCHES: usize = 10;
 const SHOW_TIMEOUT_DAYS: i64 = 10 * UPDATE_FREQUENCY_DAYS;
 

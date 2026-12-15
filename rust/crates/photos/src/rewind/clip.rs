@@ -61,18 +61,20 @@ pub(super) const SUBJECTS: [Subject; 13] = [
 impl Subject {
     fn match_similarity(self) -> f32 {
         match self {
-            Self::Pets | Self::Plants => 0.18,
-            Self::Architecture => 0.19,
+            // Recalibrated for M-CLIP (Gallery Mem); MobileCLIP values were
+            // 0.18 / 0.19 / 0.2 / 0.215 / 0.23 / 0.25.
+            Self::Pets | Self::Plants => 0.247,
+            Self::Architecture => 0.251,
             Self::GoldenHour
             | Self::Food
             | Self::Indoors
             | Self::Outdoors
             | Self::SportsAction
             | Self::Concerts
-            | Self::Artwork => 0.2,
-            Self::Festivities => 0.215,
-            Self::Parties => 0.23,
-            Self::Outfits => 0.25,
+            | Self::Artwork => 0.255,
+            Self::Festivities => 0.261,
+            Self::Parties => 0.267,
+            Self::Outfits => 0.275,
         }
     }
 }
@@ -222,9 +224,9 @@ pub(super) mod tests {
     #[test]
     fn each_subject_matches_from_its_own_similarity() {
         let mut similarities = showing(&[]);
-        similarities.subjects[Subject::Pets as usize] = 0.19;
-        similarities.subjects[Subject::Parties as usize] = 0.22;
-        similarities.subjects[Subject::Outfits as usize] = 0.24;
+        similarities.subjects[Subject::Pets as usize] = 0.25;
+        similarities.subjects[Subject::Parties as usize] = 0.265;
+        similarities.subjects[Subject::Outfits as usize] = 0.27;
         assert!(similarities.matches(Subject::Pets));
         assert!(!similarities.matches(Subject::Parties));
         assert!(!similarities.matches(Subject::Outfits));

@@ -6,7 +6,8 @@ use super::text_embeddings::{NOSTALGIA, SCREENSHOT, TextEmbedding};
 use crate::ml_store::Result;
 
 const ANY_SIMILARITY: f32 = -1.0;
-const SCREENSHOT_SIMILARITY: f32 = 0.1;
+// M-CLIP calibration (was 0.1 for MobileCLIP).
+const SCREENSHOT_SIMILARITY: f32 = 0.036;
 
 pub(super) struct Signals<'m> {
     clip: &'m dyn ClipVectors,

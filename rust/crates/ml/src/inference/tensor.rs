@@ -125,6 +125,7 @@ pub(crate) fn transpose_nchw_to_nhwc_f32(
 #[derive(Clone, Copy)]
 pub(crate) enum NamedInputData<'a> {
     F32(&'a [f32]),
+    I64(&'a [i64]),
     BoolScalar(bool),
 }
 
@@ -141,6 +142,14 @@ impl<'a> NamedInput<'a> {
             name,
             shape,
             data: NamedInputData::F32(values),
+        }
+    }
+
+    pub(crate) fn i64(name: &'a str, shape: &'a [i64], values: &'a [i64]) -> Self {
+        Self {
+            name,
+            shape,
+            data: NamedInputData::I64(values),
         }
     }
 

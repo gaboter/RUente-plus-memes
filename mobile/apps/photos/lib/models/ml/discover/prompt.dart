@@ -11,7 +11,7 @@ class Prompt {
   Prompt.fromJson(Map<String, dynamic> json)
     : id = json['id'] ?? json['title'],
       query = json['query'] ?? json['prompt'],
-      minScore = json['minScore'] ?? json['minimumScore'] ?? 0.2,
+      minScore = json['minScore'] ?? json['minimumScore'] ?? 0.255,
       minSize = json['minSize'] ?? json['minimumSize'] ?? 0.0,
       position = json['position'] ?? 0,
       title = json['title'],

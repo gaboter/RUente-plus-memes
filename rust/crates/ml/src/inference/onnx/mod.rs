@@ -277,6 +277,8 @@ impl BackendSession for OrtSession {
                 }
                 NamedInputData::F32(values) => TensorRef::from_array_view((input.shape, values))
                     .map(|tensor| (input.name, SessionInputValue::from(tensor))),
+                NamedInputData::I64(values) => TensorRef::from_array_view((input.shape, values))
+                    .map(|tensor| (input.name, SessionInputValue::from(tensor))),
             })
             .collect();
         let tensors = tensors?;

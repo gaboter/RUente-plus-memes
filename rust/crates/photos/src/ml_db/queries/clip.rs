@@ -8,7 +8,9 @@ use crate::ml_db::schema;
 use crate::ml_db::vector_encoding::{VectorPrecision, decode_clip_vector, encode_clip_vector};
 use crate::ml_db::{MlDb, Result};
 
-pub const CLIP_ML_VERSION: i64 = 1;
+// Bumped to 2 for the multilingual M-CLIP model (Gallery Mem); keep in sync
+// with `clipMlVersion` in the Dart app.
+pub const CLIP_ML_VERSION: i64 = 2;
 
 pub const CLIP_EMBEDDING_DIMENSIONS: usize = 512;
 

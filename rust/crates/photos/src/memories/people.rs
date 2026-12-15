@@ -12,7 +12,8 @@ use super::signals::Signals;
 use super::{MAX_MEMORY_ITEMS, MINIMUM_MEMORY_LENGTH, UPDATE_FREQUENCY_DAYS};
 use crate::ml_store::Result;
 
-const ACTIVITY_SIMILARITY: f32 = 0.20;
+// M-CLIP calibration (was 0.20 for MobileCLIP).
+const ACTIVITY_SIMILARITY: f32 = 0.255;
 const PERSON_SHOW_TIMEOUT_DAYS: i64 = 16 * UPDATE_FREQUENCY_DAYS;
 const LONG_AGO_DAYS: i64 = 365;
 const MINIMUM_LAST_SEEN_PHOTOS: usize = 2;

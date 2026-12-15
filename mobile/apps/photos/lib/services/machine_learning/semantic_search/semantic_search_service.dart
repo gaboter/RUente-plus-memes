@@ -8,6 +8,7 @@ import "package:photos/db/ml/clip_vector_db.dart";
 import "package:photos/db/ml/db.dart";
 import "package:photos/db/offline_files_db.dart";
 import "package:photos/models/file/file.dart";
+import "package:photos/models/ml/ml_versions.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/collections_service.dart";
 import "package:photos/services/machine_learning/ml_exceptions.dart";
@@ -29,7 +30,8 @@ class SemanticSearchService {
       SemanticSearchService._privateConstructor();
 
   final LRUMap<String, List<double>> _queryEmbeddingCache = LRUMap(20);
-  static const kMinimumSimilarityThreshold = 0.175;
+  // Calibrated for M-CLIP (was 0.175 for MobileCLIP).
+  static const kMinimumSimilarityThreshold = 0.245;
   MLDataDB get _mlDataDB =>
       isLocalGalleryMode ? MLDataDB.localGalleryInstance : MLDataDB.instance;
   ClipVectorDB get _vectorDB => isLocalGalleryMode
@@ -126,6 +128,24 @@ class SemanticSearchService {
     final newQuery = _latestPendingQuery!;
     _latestPendingQuery = null;
     return searchScreenQuery(newQuery);
+  }
+
+  static const _kClipIndexModelId = "clip_index_model_id";
+
+  /// Deletes CLIP embeddings computed by a different model than [clipModelId]
+  /// so that indexing recomputes them with the current one.
+  Future<void> ensureIndexMatchesModel() async {
+    final preferences = await SharedPreferences.getInstance();
+    final storedModelId = preferences.getString(_kClipIndexModelId);
+    if (storedModelId == clipModelId) return;
+    _logger.info(
+      "CLIP model changed ($storedModelId -> $clipModelId); "
+      "dropping stored CLIP embeddings for re-indexing",
+    );
+    await clearIndexes();
+    await magicCacheService.clearMagicCache();
+    _queryEmbeddingCache.clear();
+    await preferences.setString(_kClipIndexModelId, clipModelId);
   }
 
   Future<void> clearIndexes() async {

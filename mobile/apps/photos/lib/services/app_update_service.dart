@@ -80,28 +80,35 @@ class AppUpdateService {
     final releases = (response.data ?? const []).cast<Map<String, dynamic>>();
     final current = (await PackageInfo.fromPlatform()).version;
     final abis = await _abis();
+    // GitHub does not list releases in version order; take the newest.
+    Map<String, dynamic>? newest;
+    String? newestVersion;
     for (final release in releases) {
       final tag = release["tag_name"] as String? ?? "";
       if (release["draft"] == true || release["prerelease"] == true) continue;
       if (!tag.startsWith(_tagPrefix)) continue;
       final version = tag.substring(_tagPrefix.length);
-      if (compareVersions(version, current) <= 0) return null;
-      final asset = _pickAsset(
-        (release["assets"] as List? ?? const []).cast<Map<String, dynamic>>(),
-        abis,
-      );
-      if (asset == null) {
-        _logger.warning("Release $tag has no APK for $abis");
-        return null;
+      if (newestVersion == null || compareVersions(version, newestVersion) > 0) {
+        newest = release;
+        newestVersion = version;
       }
-      return AppUpdateInfo(
-        version: version,
-        notes: release["body"] as String? ?? "",
-        apkUrl: asset["browser_download_url"] as String,
-        apkSize: asset["size"] as int? ?? 0,
-      );
     }
-    return null;
+    if (newest == null || newestVersion == null) return null;
+    if (compareVersions(newestVersion, current) <= 0) return null;
+    final asset = _pickAsset(
+      (newest["assets"] as List? ?? const []).cast<Map<String, dynamic>>(),
+      abis,
+    );
+    if (asset == null) {
+      _logger.warning("Release $newestVersion has no APK for $abis");
+      return null;
+    }
+    return AppUpdateInfo(
+      version: newestVersion,
+      notes: newest["body"] as String? ?? "",
+      apkUrl: asset["browser_download_url"] as String,
+      apkSize: asset["size"] as int? ?? 0,
+    );
   });
 
   /// Whether Android lets the app install packages (asked once per device).

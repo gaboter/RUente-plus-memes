@@ -55,11 +55,24 @@ NDK 28.2.13676358, Rust (stable) с целями `aarch64-linux-android` и
 ```sh
 cd mobile && flutter pub get
 cd ../rust && RUSTC_BOOTSTRAP=1 cargo codegen frb photos   # Dart-обвязка Rust-моста
-cd ../mobile/apps/photos && flutter build apk
+cd ../mobile/apps/photos && flutter build apk --split-per-abi --target-platform android-arm,android-arm64
 ```
 
-APK: `mobile/apps/photos/build/app/outputs/flutter-apk/app-release.apk`.
-`flutter build apk --split-per-abi` даёт отдельные APK меньшего размера.
+APK: `mobile/apps/photos/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`
+(≈150 МБ) и `app-armeabi-v7a-release.apk`. Без `--split-per-abi` получится
+один APK со всеми архитектурами (≈360 МБ).
+
+## Выпуск обновлений
+
+Приложение раз в сутки (и по кнопке в *Настройки → О приложении*)
+проверяет релизы этого репозитория с тегом `app-v<версия>` и предлагает
+установить APK под архитектуру телефона. Чтобы выпустить обновление:
+
+1. Поднять `version:` в `mobile/apps/photos/pubspec.yaml` (например,
+   `0.1.1+2`; номер сборки должен расти).
+2. Собрать подписанные APK командой выше.
+3. Создать релиз `app-v0.1.1` и приложить файлы, в имени которых есть
+   `arm64-v8a` и `armeabi-v7a`.
 
 Подпись: без файла `mobile/apps/photos/android/key.properties` release-сборка
 подписывается debug-ключом. Для своей подписи создайте его:

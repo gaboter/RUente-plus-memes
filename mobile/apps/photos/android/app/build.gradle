@@ -74,10 +74,7 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled true
         consumerProguardFiles 'proguard-rules.pro'
-        ndk {
-            abiFilters.clear()
-            abiFilters "armeabi-v7a", "arm64-v8a"
-        }
+        // ABIs come from Flutter (--target-platform / --split-per-abi).
     }
 
     signingConfigs {
@@ -108,9 +105,6 @@ android {
         debug {
           applicationIdSuffix '.debug'
           versionNameSuffix "-debug"
-          ndk {
-            abiFilters "x86_64"
-          }
           externalNativeBuild {
             cmake {
               arguments "-DANDROID_PACKAGE_NAME=${android.defaultConfig.applicationId}${applicationIdSuffix}"

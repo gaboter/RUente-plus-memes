@@ -5533,5 +5533,15 @@
   "memesAskDownloads": "Ask about new downloaded pictures",
   "memesAskDownloadsHint": "When a picture appears outside the camera and screenshot folders, a notification asks whether it is a meme. “Yes” moves it to Pictures/Memes; “No” or swiping it away leaves it where it is.",
   "memesAllowWithoutConfirmation": "Move without confirmation",
-  "memesAllowWithoutConfirmationHint": "Allow “Media management” so “Yes” in the notification moves the picture without an extra Android dialog."
+  "memesAllowWithoutConfirmationHint": "Allow “Media management” so “Yes” in the notification moves the picture without an extra Android dialog.",
+  "appUpdateVersion": "Version {version} is available",
+  "@appUpdateVersion": {"placeholders": {"version": {"type": "String"}}},
+  "appUpdateInstall": "Install",
+  "appUpdateLater": "Later",
+  "appUpdateInstalling": "Installing…",
+  "appUpdateNeedsPermission": "Allow Gallery Mem to install updates. Android asks for this once; after that updates install with one tap.",
+  "appUpdateAllow": "Allow",
+  "appUpdateFailed": "Could not install the update",
+  "appUpdateAutoCheck": "Check for updates daily",
+  "appUpdateAutoCheckHint": "Once a day, when you open the app, it asks GitHub whether a new version is out. Nothing else is sent."
 }

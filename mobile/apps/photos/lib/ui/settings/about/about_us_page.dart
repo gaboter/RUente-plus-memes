@@ -3,15 +3,49 @@ import "package:ente_components/hugeicons.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:package_info_plus/package_info_plus.dart";
+import "package:photos/services/app_update_service.dart";
 import "package:photos/ui/components/gallery_mem_wordmark.dart";
+import "package:photos/ui/notification/toast.dart";
+import "package:photos/ui/settings/about/app_update_dialog.dart";
 import "package:url_launcher/url_launcher_string.dart";
 
 const _sourceCodeUrl = "https://github.com/gaboter/RUente-plus-memes";
 const _upstreamUrl = "https://github.com/ente/ente";
 const _licenseUrl = "https://www.gnu.org/licenses/agpl-3.0.html";
 
-class AboutUsPage extends StatelessWidget {
+class AboutUsPage extends StatefulWidget {
   const AboutUsPage({super.key});
+
+  @override
+  State<AboutUsPage> createState() => _AboutUsPageState();
+}
+
+class _AboutUsPageState extends State<AboutUsPage> {
+  bool _autoCheck = true;
+
+  @override
+  void initState() {
+    super.initState();
+    AppUpdateService.instance.isAutoCheckEnabled().then((value) {
+      if (mounted) setState(() => _autoCheck = value);
+    });
+  }
+
+  Future<void> _checkNow() async {
+    try {
+      final update = await AppUpdateService.instance.checkNow();
+      if (!mounted) return;
+      if (update == null) {
+        showShortToast(context, context.strings.youAreOnTheLatestVersion);
+      } else {
+        await showAppUpdateDialog(context, update);
+      }
+    } catch (_) {
+      if (mounted) {
+        showShortToast(context, context.strings.unableToCheckForUpdatesRightNow);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +78,31 @@ class AboutUsPage extends StatelessWidget {
         MenuGroupComponent(
           items: [
             SettingsItem(
+              title: l10n.checkForUpdates,
+              icon: HugeIcons.strokeRoundedDownload04,
+              showOnlyLoadingState: true,
+              onTap: _checkNow,
+            ),
+            SettingsItem(
+              title: l10n.appUpdateAutoCheck,
+              subtitle: l10n.appUpdateAutoCheckHint,
+              icon: HugeIcons.strokeRoundedRefresh,
+              trailing: ToggleSwitchComponent.async(
+                value: () => _autoCheck,
+                onChanged: () async {
+                  await AppUpdateService.instance.setAutoCheckEnabled(
+                    !_autoCheck,
+                  );
+                  if (mounted) setState(() => _autoCheck = !_autoCheck);
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Spacing.lg),
+        MenuGroupComponent(
+          items: [
+            SettingsItem(
               title: l10n.galleryMemSourceCode,
               icon: HugeIcons.strokeRoundedGithub,
               onTap: () => _open(_sourceCodeUrl),
@@ -64,6 +123,6 @@ class AboutUsPage extends StatelessWidget {
     );
   }
 
-  Future<void> _open(String url) =>
+  static Future<void> _open(String url) =>
       launchUrlString(url, mode: LaunchMode.externalApplication);
 }

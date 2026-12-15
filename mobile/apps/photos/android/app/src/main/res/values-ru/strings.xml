@@ -1,4 +1,9 @@
 <resources>
+    <string name="update_channel">Обновления приложения</string>
+    <string name="update_done_title">Gallery Mem обновлена</string>
+    <string name="update_done_body">Нажмите, чтобы открыть новую версию.</string>
+    <string name="update_failed_title">Не удалось обновить</string>
+    <string name="update_failed_body">Новую версию установить не получилось.</string>
     <string name="meme_inbox_channel">Новые картинки: это мем?</string>
     <string name="meme_inbox_question">Это мем?</string>
     <string name="meme_inbox_yes">Да</string>

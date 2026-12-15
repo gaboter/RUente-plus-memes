@@ -33,6 +33,7 @@ import "package:photos/services/account/user_service.dart";
 import "package:photos/services/album_home_widget_service.dart";
 import "package:photos/services/app_lifecycle_service.dart";
 import "package:photos/services/app_navigation_service.dart";
+import "package:photos/services/app_update_service.dart";
 import "package:photos/services/collections_service.dart";
 import "package:photos/services/machine_learning/semantic_search/semantic_search_service.dart";
 import "package:photos/services/memory_home_widget_service.dart";
@@ -58,6 +59,7 @@ import "package:photos/ui/rewind/entry/rewind_entry.dart";
 import "package:photos/ui/rituals/ritual_camera_page.dart";
 import "package:photos/ui/rituals/ritual_page.dart";
 import "package:photos/ui/rituals/ritual_privacy.dart";
+import "package:photos/ui/settings/about/app_update_dialog.dart";
 import "package:photos/ui/settings_page.dart";
 import "package:photos/ui/tabs/albums_tab.dart";
 import "package:photos/ui/viewer/actions/file_viewer.dart";
@@ -254,6 +256,7 @@ class _HomeWidgetState extends State<HomeWidget> {
           }
         });
     _initMediaShareSubscription();
+    _checkForAppUpdate();
 
     _homepageSwipeToSelectInProgressEventSubscription = Bus.instance
         .on<HomepageSwipeToSelectInProgressEvent>()
@@ -268,6 +271,14 @@ class _HomeWidgetState extends State<HomeWidget> {
             setState(() {});
           }
         });
+  }
+
+  Future<void> _checkForAppUpdate() async {
+    // Let the gallery settle before talking to GitHub.
+    await Future.delayed(const Duration(seconds: 3));
+    final update = await AppUpdateService.instance.checkDaily();
+    if (update == null || !mounted) return;
+    await showAppUpdateDialog(context, update);
   }
 
   Future<void> syncWidget() async {

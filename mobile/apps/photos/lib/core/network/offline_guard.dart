@@ -4,8 +4,9 @@ import "package:dio/dio.dart";
 import "package:logging/logging.dart";
 
 /// Gallery Mem works offline. All Dart-side network access is refused,
-/// except while the user explicitly downloads ML models, and then only to
-/// the hosts listed in [_modelHosts].
+/// except inside a scope that allows a fixed set of hosts: ML model
+/// downloads ([_modelHosts], user-initiated) and the app update check
+/// against GitHub releases ([_updateHosts], at most daily, can be disabled).
 abstract final class NetworkPolicy {
   static final _logger = Logger("NetworkPolicy");
 
@@ -20,30 +21,48 @@ abstract final class NetworkPolicy {
     "release-assets.githubusercontent.com",
   };
 
-  static int _activeDownloads = 0;
+  static const Set<String> _updateHosts = {
+    "api.github.com",
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+  };
 
-  static bool get isModelDownloadActive => _activeDownloads > 0;
+  static final List<Set<String>> _activeScopes = [];
+
+  static bool get isModelDownloadActive =>
+      _activeScopes.any((scope) => identical(scope, _modelHosts));
 
   static bool isAllowed(Uri uri) => isHostAllowed(uri.host);
 
   static bool isHostAllowed(String host) {
-    final allowed =
-        _activeDownloads > 0 && _modelHosts.contains(host.toLowerCase());
+    final lower = host.toLowerCase();
+    final allowed = _activeScopes.any((scope) => scope.contains(lower));
     if (!allowed) {
       _logger.info("Blocked network access to $host");
     }
     return allowed;
   }
 
-  /// Runs [action] with model-host downloads allowed.
-  static Future<T> runModelDownload<T>(Future<T> Function() action) async {
-    _activeDownloads++;
+  static Future<T> _runScoped<T>(
+    Set<String> hosts,
+    Future<T> Function() action,
+  ) async {
+    _activeScopes.add(hosts);
     try {
       return await action();
     } finally {
-      _activeDownloads--;
+      _activeScopes.remove(hosts);
     }
   }
+
+  /// Runs [action] with model-host downloads allowed.
+  static Future<T> runModelDownload<T>(Future<T> Function() action) =>
+      _runScoped(_modelHosts, action);
+
+  /// Runs [action] with GitHub (update check and APK download) allowed.
+  static Future<T> runUpdateCheck<T>(Future<T> Function() action) =>
+      _runScoped(_updateHosts, action);
 }
 
 class OfflineBlockedException implements Exception {

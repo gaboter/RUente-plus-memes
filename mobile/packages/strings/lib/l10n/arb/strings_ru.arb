@@ -5384,5 +5384,14 @@
   "memesAskDownloads": "Спрашивать про новые скачанные картинки",
   "memesAskDownloadsHint": "Когда картинка появляется не в папках камеры и скриншотов, в шторку приходит вопрос «Это мем?». «Да» переносит её в Pictures/Memes, «Нет» или смахивание оставляет на месте.",
   "memesAllowWithoutConfirmation": "Переносить без подтверждения",
-  "memesAllowWithoutConfirmationHint": "Разрешите «Управление медиафайлами», чтобы «Да» в уведомлении переносило картинку без дополнительного окна Android."
+  "memesAllowWithoutConfirmationHint": "Разрешите «Управление медиафайлами», чтобы «Да» в уведомлении переносило картинку без дополнительного окна Android.",
+  "appUpdateVersion": "Доступна версия {version}",
+  "appUpdateInstall": "Установить",
+  "appUpdateLater": "Позже",
+  "appUpdateInstalling": "Установка…",
+  "appUpdateNeedsPermission": "Разрешите Gallery Mem устанавливать обновления. Android спросит об этом один раз, дальше обновления ставятся одной кнопкой.",
+  "appUpdateAllow": "Разрешить",
+  "appUpdateFailed": "Не удалось установить обновление",
+  "appUpdateAutoCheck": "Проверять обновления раз в сутки",
+  "appUpdateAutoCheckHint": "Раз в сутки при открытии приложение спрашивает у GitHub, вышла ли новая версия. Больше ничего не отправляется."
 }

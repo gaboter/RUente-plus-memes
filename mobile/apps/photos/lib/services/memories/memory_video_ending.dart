@@ -76,10 +76,6 @@ class _EndCardArtwork {
     MemoryVideoEndCardAnimation.height,
   );
   static const _assetDirectory = "assets/memories";
-  static const _markCenter = Offset(
-    MemoryVideoEndCardAnimation.markCenterX,
-    MemoryVideoEndCardAnimation.markCenterY,
-  );
   static const _white = Color(0xFFFFFFFF);
   static const _clear = Color(0x00FFFFFF);
   static const _wordMargin = 0.12 * 52;
@@ -91,10 +87,8 @@ class _EndCardArtwork {
   final _photos = <int, ui.Image>{};
   final _words = <TextPainter>[];
   final _disposers = <void Function()>[];
-  late final ui.Image _mark;
   late final ui.Image _star;
   late final PictureInfo _heart;
-  late final PictureInfo _wordmark;
 
   Future<void> load(
     Map<int, File> files,
@@ -122,24 +116,11 @@ class _EndCardArtwork {
       _photos[entry.key] = photo;
       _disposers.add(photo.dispose);
     }
-    final markBytes = await rootBundle.load(
-      "assets/launcher_icon/icon-foreground.png",
-    );
-    _mark = await _decode(
-      ui.ImmutableBuffer.fromUint8List(Uint8List.sublistView(markBytes)),
-      512,
-    );
-    _disposers.add(_mark.dispose);
     _heart = await vg.loadPicture(
       const SvgAssetLoader("$_assetDirectory/end_card_heart.svg"),
       null,
     );
     _disposers.add(_heart.picture.dispose);
-    _wordmark = await vg.loadPicture(
-      const SvgAssetLoader("$_assetDirectory/end_card_wordmark.svg"),
-      null,
-    );
-    _disposers.add(_wordmark.picture.dispose);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     canvas.saveLayer(
@@ -208,29 +189,8 @@ class _EndCardArtwork {
         ..drawPicture(_heart.picture)
         ..restore();
     }
-    if (frame.markScale > 0) {
-      _paintMark(canvas, frame.markScale, frame.markShinePosition);
-    }
+    // Gallery Mem: the Ente mark and wordmark are not drawn.
     _paintHeadline(canvas, frame.headlineOffsets);
-    if (frame.wordmarkOpacity > 0) {
-      final scale = 220 / _wordmark.size.width;
-      final height = _wordmark.size.height * scale;
-      final rect = Rect.fromLTWH(
-        430,
-        1792 - height + frame.wordmarkOffsetY,
-        220,
-        height,
-      );
-      canvas
-        ..saveLayer(
-          rect,
-          Paint()..color = _white.withValues(alpha: frame.wordmarkOpacity),
-        )
-        ..translate(rect.left, rect.top)
-        ..scale(scale)
-        ..drawPicture(_wordmark.picture)
-        ..restore();
-    }
     final picture = recorder.endRecording();
     try {
       return await picture.toImage(_stage.width.toInt(), _stage.height.toInt());
@@ -309,46 +269,6 @@ class _EndCardArtwork {
       );
     }
     canvas.restore();
-  }
-
-  void _paintMark(Canvas canvas, double scale, double? shine) {
-    final rect = Rect.fromCenter(
-      center: _markCenter,
-      width: 160 * scale,
-      height: 156 * scale,
-    );
-    const source = Rect.fromLTRB(129.5, 139, 369, 373);
-    final fit = applyBoxFit(BoxFit.contain, source.size, rect.size).destination;
-    final destination = Alignment.center.inscribe(fit, rect);
-    canvas.drawImageRect(
-      _mark,
-      source,
-      destination,
-      Paint()..filterQuality = FilterQuality.low,
-    );
-    if (shine != null) {
-      canvas
-        ..saveLayer(rect, Paint()..blendMode = BlendMode.screen)
-        ..drawRect(
-          rect,
-          Paint()
-            ..shader = _shine(
-              rect,
-              shine,
-              const [_clear, Color(0xD0FFFFFF), Color(0xFFB8FFD0), _clear],
-              const [0.35, 0.48, 0.52, 0.65],
-            ),
-        )
-        ..drawImageRect(
-          _mark,
-          source,
-          destination,
-          Paint()
-            ..blendMode = BlendMode.dstIn
-            ..filterQuality = FilterQuality.low,
-        )
-        ..restore();
-    }
   }
 
   static ui.Shader _shine(

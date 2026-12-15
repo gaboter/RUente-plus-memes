@@ -1,1 +1,0 @@
-- Added opt-in support for fetching website icons by domain in the icon picker.

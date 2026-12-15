@@ -13,8 +13,6 @@ flutter:
     enable-uiscene-migration: false
 
 workspace:
-  - apps/auth
-  - apps/locker
   - apps/photos
   - apps/photos/plugins/ente_background_manager
   - apps/photos/plugins/ente_cast
@@ -32,19 +30,15 @@ workspace:
   - packages/ente_components
   - packages/ente_components/example
   - packages/ente_crypto_api
-  - packages/ente_crypto_dart_adapter
   - packages/ente_icons
-  - packages/ente_pdf_renderer
   - packages/install_source
   - packages/ente_pure_utils
   - packages/ente_qr
-  - packages/ente_qr_scanner
   - packages/ente_screen_brightness
   - packages/ente_vision
   - packages/events
   - packages/feature_flag
   - packages/frb
-  - packages/legacy
   - packages/local_auth_linux
   - packages/lock_screen
   - packages/logging
@@ -52,10 +46,8 @@ workspace:
   - packages/native_video_editor
   - packages/network
   - packages/qr
-  - packages/scoped_dir_access
   - packages/screen_cover
   - packages/secure_storage
-  - packages/sharing
   - packages/strings
   - packages/ui
   - packages/utils

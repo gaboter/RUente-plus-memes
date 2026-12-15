@@ -1,2 +1,0 @@
-#include? "../Pods/Target Support Files/Pods-AuthWatch/Pods-AuthWatch.debug-production.xcconfig"
-#include "Watch.xcconfig"

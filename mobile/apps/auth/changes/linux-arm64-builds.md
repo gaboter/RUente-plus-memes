@@ -1,1 +1,0 @@
-- Added Linux ARM64 downloads for AppImage, deb, and RPM.

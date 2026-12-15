@@ -1,1 +1,0 @@
-- Added dark, clear, and tinted app icon support on macOS, and hid the unsupported in-app icon picker when running the iPad app on macOS.

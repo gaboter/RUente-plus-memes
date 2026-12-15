@@ -1,1 +1,0 @@
-- Added the option to reorder tags under Edit order → Edit tags.

@@ -1,1 +1,0 @@
-- iOS AutoFill now suggests codes only for websites you add under Edit → AutoFill suggestions.

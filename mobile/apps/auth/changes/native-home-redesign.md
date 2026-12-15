@@ -1,2 +1,0 @@
-- Refreshed the mobile and desktop layouts, code cards and issuer icons in light and dark mode.
-- Added an Untagged filter to show accounts without tags.

@@ -2760,7 +2760,7 @@
       }
     }
   },
-  "mlIndexingDescription": "Please note that machine learning will result in higher bandwidth and battery usage until all items are processed. Consider using the desktop app for faster processing, and all results will be synced automatically.",
+  "mlIndexingDescription": "Indexing runs on your device and uses battery until all items are processed. It pauses when the battery is low or the phone is hot. Nothing is uploaded.",
   "mlItemsCouldNotBeProcessed": "{count, plural, one{{count} item could not be processed for machine learning. Please reach out to us so we can help.} other{{count} items could not be processed for machine learning. Please reach out to us so we can help.}}",
   "@mlItemsCouldNotBeProcessed": {
     "description": "Description shown when machine learning could not process one or more items",

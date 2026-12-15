@@ -8,7 +8,6 @@ import "package:logging/logging.dart";
 import "package:photo_manager/photo_manager.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/sync/local_sync_service.dart";
-import "package:photos/ui/home/loading_photos_widget.dart";
 import "package:photos/ui/settings/backup/backup_folder_selection_page.dart";
 import "package:photos/utils/dialog_util.dart";
 
@@ -89,10 +88,7 @@ Future<bool?> _handleFirstImportFlow(BuildContext context) async {
   _logger.info("Triggering local sync for first import from backup flow");
   unawaited(LocalSyncService.instance.sync());
 
-  return routeToPage<bool>(
-    context,
-    const LoadingPhotosWidget(isOnboardingFlow: false),
-  );
+  return true;
 }
 
 Future<PermissionState?> _requestAndStoreGrantedPermissions() async {

@@ -34,7 +34,6 @@ import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/actions/file/file_actions.dart";
 import "package:photos/ui/common/fast_scroll_physics.dart";
 import 'package:photos/ui/notification/toast.dart';
-import "package:photos/ui/social/widgets/file_social_overlay.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_page.dart";
 import "package:photos/ui/tools/editor/video_editor_page.dart";
 import "package:photos/ui/viewer/file/details_sheet_pager.dart";
@@ -1345,11 +1344,7 @@ class _GallerySocialOverlay extends StatelessWidget {
             child: child,
           ),
         ),
-        child: FileSocialOverlay(
-          file: file,
-          currentUserID: Configuration.instance.getUserID(),
-          openingCollectionID: file.collectionID,
-        ),
+        child: const SizedBox.shrink(),
       ),
     );
   }

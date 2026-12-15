@@ -19,7 +19,6 @@ import "package:photos/services/machine_learning/face_ml/person/person_service.d
 import 'package:photos/ui/actions/collection/collection_sharing_actions.dart';
 import "package:photos/ui/components/buttons/button_widget.dart";
 import "package:photos/ui/notification/toast.dart";
-import 'package:photos/ui/sharing/share_person_sheet.dart';
 import "package:photos/ui/viewer/gallery/gallery_app_bar_actions.dart";
 import "package:photos/ui/viewer/gallery/gallery_app_bar_config.dart";
 import "package:photos/ui/viewer/gallery/gallery_app_bar_widget.dart";
@@ -31,6 +30,7 @@ import "package:photos/ui/viewer/people/reassign_me_selection_page.dart";
 import "package:photos/ui/viewer/people/save_or_edit_person.dart";
 import "package:photos/utils/dialog_util.dart";
 import "package:photos/utils/person_contact_linking_util.dart";
+import 'package:photos/utils/share_util.dart';
 
 const kShowUnnamedIgnoredPersonEventSource =
     "_AppBarWidgetState._showPersonUnnamedDelete";
@@ -298,10 +298,9 @@ class _AppBarWidgetState extends State<PeopleAppBar> {
           iconSize: onCover ? IconSizes.medium : IconSizes.small,
           tooltip: context.strings.share,
           shouldSurfaceExecutionStates: false,
-          onTap: () => showSharePersonSheet(
+          onTap: () => share(
             context,
-            person: person,
-            files: shareableFiles.toList(),
+            shareableFiles.toList(),
             shareButtonKey: shareButtonKey,
           ),
         ),

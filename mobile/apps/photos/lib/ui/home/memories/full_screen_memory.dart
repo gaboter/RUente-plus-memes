@@ -38,7 +38,6 @@ import "package:photos/ui/home/memories/memory_share_sheet.dart";
 import "package:photos/ui/home/memories/memory_video_export_sheet.dart";
 import "package:photos/ui/home/memories/memory_video_prefetcher.dart";
 import "package:photos/ui/home/memories/memory_viewer_constants.dart";
-import "package:photos/ui/social/widgets/file_social_overlay.dart";
 import "package:photos/ui/viewer/file/file_widget.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
 import "package:photos/ui/viewer/file_details/favorite_widget.dart";
@@ -888,14 +887,7 @@ class _FullScreenMemoryState extends State<FullScreenMemory> {
                 return Positioned(
                   right: padding.right + kMemoryOverlayHorizontalInset,
                   bottom: padding.bottom + kMemoryOverlayBottomInset,
-                  child: FileSocialOverlay(
-                    file: inheritedData.memories[safeIndex].file,
-                    currentUserID: Configuration.instance.getUserID(),
-                    openingCollectionID: null,
-                    onInteractionStart: _pauseViewer,
-                    onInteractionEnd: _resumeViewer,
-                    onVisibilityChanged: _setSocialControlsVisible,
-                  ),
+                  child: const SizedBox.shrink(),
                 );
               },
             ),

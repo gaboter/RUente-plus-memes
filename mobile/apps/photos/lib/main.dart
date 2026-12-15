@@ -366,8 +366,6 @@ Future<void> _runMinimally(
     await NotificationService.instance.initializeForBackground();
 
     if (shouldStop?.call() ?? false) return;
-    _logger.info("[BG TASK] update notification");
-    updateService.showUpdateNotification().ignore();
     _logger.info("[BG TASK] sync starting");
     await _sync('bgTaskActiveProcess');
     _logger.info("[BG TASK] sync completed");

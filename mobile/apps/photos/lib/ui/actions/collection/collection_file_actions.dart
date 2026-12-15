@@ -25,7 +25,6 @@ import 'package:photos/ui/components/action_sheet_widget.dart';
 import 'package:photos/ui/components/buttons/button_widget.dart';
 import 'package:photos/ui/components/models/button_type.dart';
 import 'package:photos/ui/notification/toast.dart';
-import "package:photos/ui/payment/subscription.dart";
 import "package:photos/ui/settings/backup/free_space_options.dart";
 import 'package:photos/utils/dialog_util.dart';
 import "package:photos/utils/share_util.dart";
@@ -409,7 +408,7 @@ Future<void> showStorageFullSheet(BuildContext context) async {
   }
   switch (action) {
     case _StorageFullAction.upgrade:
-      await routeToPage(context, getSubscriptionPage());
+      return;
     case _StorageFullAction.freeUpSpace:
       await routeToPage(context, const FreeUpSpaceOptionsScreen());
     case null:

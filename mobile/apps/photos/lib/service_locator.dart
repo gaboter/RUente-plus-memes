@@ -7,7 +7,6 @@ import "package:photos/core/configuration.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/core/network/endpoint_config.dart";
 import "package:photos/events/ml_consent_changed_event.dart";
-import "package:photos/gateways/billing/billing_gateway.dart";
 import "package:photos/gateways/cast/cast_gateway.dart";
 import "package:photos/gateways/collections/collection_files_gateway.dart";
 import "package:photos/gateways/collections/collection_share_gateway.dart";
@@ -23,7 +22,6 @@ import "package:photos/gateways/trash/trash_gateway.dart";
 import "package:photos/gateways/users/users_gateway.dart";
 import "package:photos/module/download/gallery_download_queue_service.dart";
 import "package:photos/module/download/manager.dart";
-import "package:photos/services/account/billing_service.dart";
 import "package:photos/services/auto_cast_service.dart";
 import "package:photos/services/backup_preference_service.dart";
 import "package:photos/services/collections_service.dart";
@@ -45,7 +43,6 @@ import "package:photos/services/rewind/rewind_service.dart";
 import "package:photos/services/rituals/rituals_service.dart";
 import "package:photos/services/smart_albums_service.dart";
 import "package:photos/services/sync/trash_sync_service.dart";
-import "package:photos/services/update_service.dart";
 import "package:photos/services/wake_lock_service.dart";
 import "package:photos/settings/backup_settings.dart";
 import "package:photos/settings/local_settings.dart";
@@ -177,16 +174,6 @@ LocalDateTimeBackfill get localDateTimeBackfill {
   return _localDateTimeBackfill!;
 }
 
-UpdateService? _updateService;
-
-UpdateService get updateService {
-  _updateService ??= UpdateService(
-    ServiceLocator.instance.prefs,
-    ServiceLocator.instance.packageInfo,
-  );
-  return _updateService!;
-}
-
 EntityService? _entityService;
 
 EntityService get entityService {
@@ -240,12 +227,6 @@ RustMemoriesComputer? _rustMemoriesComputer;
 RustMemoriesComputer get rustMemoriesComputer =>
     _rustMemoriesComputer ??= RustMemoriesComputer();
 MemoriesComputer get memoriesComputer => rustMemoriesComputer;
-
-BillingService? _billingService;
-BillingService get billingService {
-  _billingService ??= BillingService();
-  return _billingService!;
-}
 
 ComputeController? _computeController;
 ComputeController get computeController {
@@ -378,12 +359,6 @@ CollectionsGateway? _collectionsGateway;
 CollectionsGateway get collectionsGateway {
   _collectionsGateway ??= CollectionsGateway(ServiceLocator.instance.enteDio);
   return _collectionsGateway!;
-}
-
-BillingGateway? _billingGateway;
-BillingGateway get billingGateway {
-  _billingGateway ??= BillingGateway(ServiceLocator.instance.enteDio);
-  return _billingGateway!;
 }
 
 UsersGateway? _usersGateway;

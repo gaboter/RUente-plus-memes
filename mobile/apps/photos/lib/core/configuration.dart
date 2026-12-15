@@ -356,7 +356,6 @@ class Configuration implements LockScreenHost, AccountSettingsHost {
         _logger.info("SmartAlbumsService not initialized", e);
       }
       try {
-        billingService.clearCache();
       } catch (e) {
         _logger.info("BillingService not initialized", e);
       }
@@ -546,7 +545,6 @@ class Configuration implements LockScreenHost, AccountSettingsHost {
       session: authenticatedSession(),
       enabled: enabled,
     );
-    await UserService.instance.setEmailMFAStatus(enabled);
   }
 
   @override

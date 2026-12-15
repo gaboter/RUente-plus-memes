@@ -19,7 +19,6 @@ import "package:photos/services/machine_learning/face_ml/feedback/cluster_feedba
 import "package:photos/services/machine_learning/ml_result.dart";
 import 'package:photos/ui/actions/collection/collection_sharing_actions.dart';
 import 'package:photos/ui/components/buttons/button_widget.dart';
-import 'package:photos/ui/sharing/share_person_sheet.dart';
 import "package:photos/ui/viewer/gallery/gallery_app_bar_actions.dart";
 import "package:photos/ui/viewer/gallery/gallery_app_bar_config.dart";
 import "package:photos/ui/viewer/gallery/gallery_app_bar_widget.dart";
@@ -28,6 +27,7 @@ import "package:photos/ui/viewer/people/cluster_page.dart";
 import "package:photos/ui/viewer/people/person_face_widget.dart";
 import "package:photos/utils/dialog_util.dart";
 import "package:photos/utils/file_sort_util.dart";
+import 'package:photos/utils/share_util.dart';
 
 class ClusterAppBar extends StatefulWidget {
   static GalleryAppBarConfig sliverConfig(
@@ -203,9 +203,9 @@ class _AppBarWidgetState extends State<ClusterAppBar> {
             iconSize: onCover ? IconSizes.medium : IconSizes.small,
             tooltip: context.strings.share,
             shouldSurfaceExecutionStates: false,
-            onTap: () => showSharePersonSheet(
+            onTap: () => share(
               context,
-              files: shareableFiles.toList(),
+              shareableFiles.toList(),
               shareButtonKey: shareButtonKey,
             ),
           ),

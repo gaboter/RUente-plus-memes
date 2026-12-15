@@ -20,11 +20,9 @@ import "package:photos/service_locator.dart";
 import "package:photos/services/sync/large_backup_session_tracker.dart";
 import 'package:photos/services/sync/sync_service.dart';
 import "package:photos/theme/ente_theme.dart";
-import 'package:photos/ui/account/verify_recovery_page.dart';
 import 'package:photos/ui/components/home_header_widget.dart';
 import 'package:photos/ui/home/christmas/christmas_lights_banner.dart';
 import 'package:photos/ui/home/christmas/christmas_utils.dart';
-import 'package:photos/ui/home/header_error_widget.dart';
 import "package:photos/ui/home/large_backup_screen.dart";
 import "package:photos/ui/settings/backup/backup_settings_screen.dart";
 import "package:photos/ui/settings/backup/backup_status_screen.dart";
@@ -54,7 +52,6 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
       !localSettings.hasSeenMLEnablingBanner;
   final LargeBackupSessionTracker _largeBackupSession =
       SyncService.instance.largeBackupSessionTracker;
-  Error? _syncError;
 
   @override
   void initState() {
@@ -63,12 +60,10 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
       _isPausedDueToNetwork = event.status == SyncStatus.paused;
       if (event.status == SyncStatus.error) {
         setState(() {
-          _syncError = event.error;
           _showErrorBanner = true;
         });
       } else {
         setState(() {
-          _syncError = null;
           _showErrorBanner = false;
         });
       }
@@ -148,7 +143,6 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
         _showErrorBanner
             ? Divider(height: 8, color: getEnteColorScheme(context).strokeFaint)
             : const SizedBox.shrink(),
-        if (_showErrorBanner) HeaderErrorWidget(error: _syncError),
         if (_shouldShowLargeBackupBanner) _largeBackupBanner(context),
         if (_showMlBanner && !_showErrorBanner) const _MachineLearningBanner(),
         if (_showVerificationBanner()) const _RecoveryKeyBanner(),
@@ -224,13 +218,7 @@ class _RecoveryKeyBanner extends StatelessWidget {
         title: context.strings.confirmYourRecoveryKey,
         state: BannerComponentState.warning,
         trailingWidget: const Icon(Icons.arrow_forward),
-        onTap: () async {
-          await routeToPage(
-            context,
-            const VerifyRecoveryPage(),
-            forceCustomPageRoute: true,
-          );
-        },
+        onTap: () {},
       ),
     );
   }

@@ -28,11 +28,9 @@ import 'package:photos/module/download/gallery.dart';
 import 'package:photos/service_locator.dart';
 import 'package:photos/services/collections_service.dart';
 import "package:photos/services/files_service.dart";
-import "package:photos/services/review_service.dart";
 import "package:photos/states/location_screen_state.dart";
 import "package:photos/theme/ente_theme.dart";
 import 'package:photos/ui/actions/collection/collection_sharing_actions.dart';
-import "package:photos/ui/cast/cast.dart";
 import "package:photos/ui/collections/album/smart_album_people.dart";
 import "package:photos/ui/common/photo_library_add_permission.dart";
 import "package:photos/ui/common/web_page.dart";
@@ -41,10 +39,6 @@ import 'package:photos/ui/components/buttons/button_widget.dart';
 import 'package:photos/ui/components/models/button_type.dart';
 import "package:photos/ui/map/map_screen.dart";
 import 'package:photos/ui/notification/toast.dart';
-import 'package:photos/ui/sharing/album_participants_page.dart';
-import "package:photos/ui/sharing/manage_links_widget.dart";
-import 'package:photos/ui/sharing/moderation/review_uploads_page.dart';
-import 'package:photos/ui/sharing/share_collection_page.dart';
 import 'package:photos/ui/tools/free_space_page.dart';
 import "package:photos/ui/viewer/album_slideshow/album_slideshow.dart";
 import "package:photos/ui/viewer/file/detail_page.dart";
@@ -587,13 +581,8 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
       body: context.strings.youHaveSuccessfullyFreedUp(
         storageSaved: formatBytes(status.size),
       ),
-      firstButtonLabel: context.strings.rateUs,
+      firstButtonLabel: context.strings.ok,
       firstButtonOnTap: () async {
-        await ReviewService.launch();
-      },
-      firstButtonType: ButtonType.primary,
-      secondButtonLabel: context.strings.ok,
-      secondButtonOnTap: () async {
         if (Platform.isIOS) {
           showToast(context, context.strings.remindToEmptyDeviceTrash);
         }
@@ -675,25 +664,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
 
     final int userId = Configuration.instance.getUserID()!;
     isQuickLink = widget.collection?.isQuickLinkCollection() ?? false;
-    final collection = widget.collection;
-    if (collection != null &&
-        (collection.isOwner(userId) || collection.isAdmin(userId)) &&
-        collection.publicURLs.any((url) => url.requireApproval)) {
-      actions.add(
-        IconButtonComponent(
-          tooltip: strings.reviewUploads,
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedShield01,
-            color: foregroundColor,
-          ),
-          variant: iconButtonVariant,
-          size: onCover ? kMinInteractiveDimension : 36,
-          iconSize: onCover ? IconSizes.medium : IconSizes.small,
-          shouldSurfaceExecutionStates: false,
-          onTap: () => routeToPage(context, ReviewUploadsPage(collection)),
-        ),
-      );
-    }
     if (galleryType.canAddFiles(widget.collection, userId)) {
       actions.add(
         IconButtonComponent(
@@ -713,26 +683,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
       );
     }
 
-    if (galleryType.isSharable()) {
-      actions.add(
-        IconButtonComponent(
-          tooltip: strings.share,
-          icon: HugeIcon(
-            icon: isQuickLink && (widget.collection!.hasLink)
-                ? HugeIcons.strokeRoundedLink02
-                : HugeIcons.strokeRoundedShare08,
-            color: foregroundColor,
-          ),
-          variant: iconButtonVariant,
-          size: onCover ? kMinInteractiveDimension : 36,
-          iconSize: onCover ? IconSizes.medium : IconSizes.small,
-          shouldSurfaceExecutionStates: false,
-          onTap: () async {
-            await _showShareCollectionDialog();
-          },
-        ),
-      );
-    }
 
     final bool isArchived = widget.collection?.isArchived() ?? false;
     final bool isHidden = widget.collection?.isHidden() ?? false;
@@ -793,8 +743,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
             await _removeQuickLink();
           } else if (value == AlbumPopupAction.leave) {
             await _leaveAlbum(context);
-          } else if (value == AlbumPopupAction.castAlbum) {
-            await showCastSheet(context, widget.collection!);
           } else if (value == AlbumPopupAction.albumSlideshow) {
             await _startAlbumSlideshow();
           } else if (value == AlbumPopupAction.autoAddPhotos) {
@@ -1073,21 +1021,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
           strings.guestView,
           const HugeIcon(
             icon: HugeIcons.strokeRoundedIncognito,
-            size: IconSizes.small,
-          ),
-        ),
-      if (widget.collection != null && castService.isSupported)
-        _menuOption(
-          AlbumPopupAction.castAlbum,
-          strings.castAlbum,
-          HugeIcon(
-            icon:
-                !flagService.enableMultiCast &&
-                    castService.getActiveSessions().isNotEmpty
-                ? HugeIcons.strokeRoundedTvSmart
-                : (onCover
-                      ? HugeIcons.strokeRoundedAirplayLine
-                      : HugeIcons.strokeRoundedTv02),
             size: IconSizes.small,
           ),
         ),
@@ -1469,38 +1402,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
     } catch (e, s) {
       _logger.severe("failed to trash collection", e, s);
       if (!mounted) return;
-      await showGenericErrorDialog(context: context, error: e);
-    }
-  }
-
-  Future<void> _showShareCollectionDialog() async {
-    final collection = widget.collection;
-    try {
-      if (collection == null ||
-          (galleryType != GalleryType.ownedCollection &&
-              galleryType != GalleryType.sharedCollection &&
-              galleryType != GalleryType.hiddenOwnedCollection &&
-              galleryType != GalleryType.favorite &&
-              !isQuickLink)) {
-        throw Exception("Cannot share collection of type $galleryType");
-      }
-      final int? userID = Configuration.instance.getUserID();
-      final bool isOwner = userID == collection.owner.id;
-      if (isOwner) {
-        final bool shouldOpenManageLink = isQuickLink && collection.hasLink;
-        unawaited(
-          routeToPage(
-            context,
-            shouldOpenManageLink
-                ? ManageSharedLinkWidget(collection: collection)
-                : ShareCollectionPage(collection),
-          ),
-        );
-      } else {
-        unawaited(routeToPage(context, AlbumParticipantsPage(collection)));
-      }
-    } catch (e, s) {
-      _logger.severe("Failed to open share collection dialog", e, s);
       await showGenericErrorDialog(context: context, error: e);
     }
   }

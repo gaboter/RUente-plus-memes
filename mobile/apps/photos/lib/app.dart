@@ -23,6 +23,7 @@ import "package:photos/services/home_widget_service.dart";
 import "package:photos/services/machine_learning/face_ml/face_clustering/graph_face_clustering.dart";
 import "package:photos/services/machine_learning/ml_run_control.dart";
 import "package:photos/services/machine_learning/ml_service.dart";
+import "package:photos/services/memes/meme_move_service.dart";
 import "package:photos/services/memory_home_widget_service.dart";
 import "package:photos/services/people_home_widget_service.dart";
 import 'package:photos/services/sync/sync_service.dart';
@@ -90,6 +91,7 @@ class _EnteAppState extends State<EnteApp> with WidgetsBindingObserver {
     setupSubscription();
     if (!_isPickerLaunch) {
       memoriesCacheService.onAppOpened();
+      unawaited(MemeMoveService.instance.importNotificationInbox());
     }
   }
 
@@ -279,6 +281,7 @@ class _EnteAppState extends State<EnteApp> with WidgetsBindingObserver {
       if (_isPickerLaunch) {
         return;
       }
+      unawaited(MemeMoveService.instance.importNotificationInbox());
       if (_wasPaused) {
         _wasPaused = false;
         unawaited(_reloadCachesUpdatedInBackground(lastAppOpenTime));

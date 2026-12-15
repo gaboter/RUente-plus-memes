@@ -157,6 +157,18 @@ class MemeClassifierService {
     await retrain();
   }
 
+  /// Adds answers keyed by MediaStore id (from the notification shade).
+  Future<void> addLabels(Map<String, bool> answers) async {
+    if (answers.isEmpty) return;
+    final labels = await getLabels()..addAll(answers);
+    await _saveLabels(labels);
+    try {
+      await retrain();
+    } catch (e, s) {
+      _logger.warning("Retraining after imported answers failed", e, s);
+    }
+  }
+
   /// Forgets all answers and the personal classifier.
   Future<void> resetTraining() async {
     final prefs = await _prefs;

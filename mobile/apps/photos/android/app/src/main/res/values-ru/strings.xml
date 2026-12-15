@@ -1,0 +1,8 @@
+<resources>
+    <string name="meme_inbox_channel">Новые картинки: это мем?</string>
+    <string name="meme_inbox_question">Это мем?</string>
+    <string name="meme_inbox_yes">Да</string>
+    <string name="meme_inbox_no">Нет</string>
+    <string name="meme_inbox_moved">Перемещено в Pictures/Memes</string>
+    <string name="meme_inbox_move_failed">Не удалось переместить картинку</string>
+</resources>

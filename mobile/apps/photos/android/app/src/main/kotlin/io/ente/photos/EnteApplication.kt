@@ -19,6 +19,7 @@ class EnteApplication : Application() {
   override fun onCreate() {
     super.onCreate()
     WorkmanagerDebug.setCurrent(EnteWorkmanagerDebugHandler())
+    io.ente.photos.memes.DownloadWatcher.ensureScheduled(this)
     ForegroundHeartbeat.install(this)
     BackgroundManagerPlugin.install(this) {
       val prefs = getSharedPreferences(FLUTTER_SHARED_PREFERENCES, Context.MODE_PRIVATE)

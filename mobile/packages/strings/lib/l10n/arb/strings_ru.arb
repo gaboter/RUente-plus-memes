@@ -5380,5 +5380,9 @@
   "memesResetTraining": "Сбросить обучение",
   "memesNeedIndexing": "Сначала скачайте модели и дождитесь индексации.",
   "memesNotificationTitle": "Найдены новые мемы",
-  "memesNotificationBody": "Похоже на мемы: {count}. Нажмите, чтобы посмотреть."
+  "memesNotificationBody": "Похоже на мемы: {count}. Нажмите, чтобы посмотреть.",
+  "memesAskDownloads": "Спрашивать про новые скачанные картинки",
+  "memesAskDownloadsHint": "Когда картинка появляется не в папках камеры и скриншотов, в шторку приходит вопрос «Это мем?». «Да» переносит её в Pictures/Memes, «Нет» или смахивание оставляет на месте.",
+  "memesAllowWithoutConfirmation": "Переносить без подтверждения",
+  "memesAllowWithoutConfirmationHint": "Разрешите «Управление медиафайлами», чтобы «Да» в уведомлении переносило картинку без дополнительного окна Android."
 }

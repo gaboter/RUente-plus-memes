@@ -1,3 +1,5 @@
+import "dart:io";
+
 import "package:ente_components/ente_components.dart";
 import "package:ente_components/hugeicons.dart";
 import "package:ente_pure_utils/ente_pure_utils.dart";
@@ -6,6 +8,7 @@ import "package:flutter/material.dart";
 import "package:intl/intl.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/services/memes/meme_move_service.dart";
+import "package:photos/services/notification_service.dart";
 import "package:photos/ui/memes/meme_preview_page.dart";
 
 class MemesSettingsPage extends StatefulWidget {
@@ -19,6 +22,8 @@ class _MemesSettingsPageState extends State<MemesSettingsPage> {
   final _classifier = MemeClassifierService.instance;
   double? _threshold;
   bool? _auto;
+  bool _askDownloads = false;
+  bool _canManageMedia = true;
   int _labels = 0;
   List<MemeMoveBatch> _journal = const [];
 
@@ -29,6 +34,11 @@ class _MemesSettingsPageState extends State<MemesSettingsPage> {
   }
 
   Future<void> _reload() async {
+    await MemeMoveService.instance.importNotificationInbox();
+    final askDownloads = await MemeMoveService.instance
+        .isDownloadWatchEnabled();
+    final canManageMedia = !Platform.isAndroid ||
+        await MemeMoveService.instance.canManageMedia();
     final threshold = await _classifier.getThreshold();
     final auto = await _classifier.isAutoAfterIndexingEnabled();
     final labels = await _classifier.labelCount();
@@ -37,6 +47,8 @@ class _MemesSettingsPageState extends State<MemesSettingsPage> {
     setState(() {
       _threshold = threshold;
       _auto = auto;
+      _askDownloads = askDownloads;
+      _canManageMedia = canManageMedia;
       _labels = labels;
       _journal = journal;
     });
@@ -78,6 +90,38 @@ class _MemesSettingsPageState extends State<MemesSettingsPage> {
             },
           ),
         ),
+        const SizedBox(height: 8),
+        SettingsItem(
+          title: strings.memesAskDownloads,
+          icon: HugeIcons.strokeRoundedNotification01,
+          trailing: ToggleSwitchComponent.async(
+            value: () => _askDownloads,
+            onChanged: () async {
+              final enable = !_askDownloads;
+              if (enable) {
+                await NotificationService.instance.requestPermissions(context);
+              }
+              await MemeMoveService.instance.setDownloadWatchEnabled(enable);
+              await _reload();
+            },
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          strings.memesAskDownloadsHint,
+          style: TextStyles.mini.copyWith(color: colors.textLight),
+        ),
+        if (_askDownloads && !_canManageMedia) ...[
+          const SizedBox(height: 8),
+          SettingsItem(
+            title: strings.memesAllowWithoutConfirmation,
+            subtitle: strings.memesAllowWithoutConfirmationHint,
+            icon: HugeIcons.strokeRoundedSecurityCheck,
+            onTap: () async {
+              await MemeMoveService.instance.requestManageMedia();
+            },
+          ),
+        ],
         const SizedBox(height: 16),
         if (threshold != null) ...[
           Text(

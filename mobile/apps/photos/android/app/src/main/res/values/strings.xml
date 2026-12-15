@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">Gallery Mem</string>
+    <string name="meme_inbox_channel">New pictures: is it a meme?</string>
+    <string name="meme_inbox_question">Is this a meme?</string>
+    <string name="meme_inbox_yes">Yes</string>
+    <string name="meme_inbox_no">No</string>
+    <string name="meme_inbox_moved">Moved to Pictures/Memes</string>
+    <string name="meme_inbox_move_failed">Could not move the picture</string>
 </resources>

@@ -62,6 +62,33 @@ class MediaMover(private val activity: FragmentActivity, messenger: BinaryMessen
                 }
                 move(ids, normalize(target), result)
             }
+            "setDownloadWatchEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                executor.execute {
+                    io.ente.photos.memes.DownloadWatcher.setEnabled(activity, enabled)
+                    activity.runOnUiThread { result.success(null) }
+                }
+            }
+            "isDownloadWatchEnabled" ->
+                result.success(io.ente.photos.memes.MemeInbox.isWatchEnabled(activity))
+            "takeMemeInbox" -> result.success(io.ente.photos.memes.MemeInbox.take(activity))
+            "canManageMedia" -> result.success(
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    MediaStore.canManageMedia(activity),
+            )
+            "requestManageMedia" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    activity.startActivity(
+                        android.content.Intent(
+                            android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA,
+                            Uri.parse("package:${activity.packageName}"),
+                        ),
+                    )
+                    result.success(true)
+                } else {
+                    result.success(false)
+                }
+            }
             else -> result.notImplemented()
         }
     }

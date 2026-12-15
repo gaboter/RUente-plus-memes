@@ -5529,5 +5529,9 @@
   "memesNeedIndexing": "Download the models and let indexing finish first.",
   "memesNotificationTitle": "New memes found",
   "memesNotificationBody": "{count} photos look like memes. Tap to review.",
-  "@memesNotificationBody": {"placeholders": {"count": {"type": "int"}}}
+  "@memesNotificationBody": {"placeholders": {"count": {"type": "int"}}},
+  "memesAskDownloads": "Ask about new downloaded pictures",
+  "memesAskDownloadsHint": "When a picture appears outside the camera and screenshot folders, a notification asks whether it is a meme. “Yes” moves it to Pictures/Memes; “No” or swiping it away leaves it where it is.",
+  "memesAllowWithoutConfirmation": "Move without confirmation",
+  "memesAllowWithoutConfirmationHint": "Allow “Media management” so “Yes” in the notification moves the picture without an extra Android dialog."
 }

@@ -30,6 +30,7 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
   }
 
   Future<void> _load() async {
+    await MemeMoveService.instance.importNotificationInbox();
     try {
       final candidates = await MemeClassifierService.instance.findMemes();
       if (mounted) setState(() => _candidates = candidates);

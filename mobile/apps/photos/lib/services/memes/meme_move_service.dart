@@ -3,6 +3,7 @@ import "dart:convert";
 import "package:flutter/services.dart";
 import "package:logging/logging.dart";
 import "package:photos/models/file/file.dart";
+import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/services/sync/local_sync_service.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
@@ -142,6 +143,57 @@ class MemeMoveService {
     _refreshGallery();
     return restored.length;
   }
+
+  /// Imports answers and moves made from the "Is this a meme?" notification:
+  /// answers go to training, moves to the journal (so they can be undone).
+  Future<void> importNotificationInbox() async {
+    try {
+      final inbox = await _channel.invokeMapMethod<String, dynamic>(
+        "takeMemeInbox",
+      );
+      if (inbox == null) return;
+      final labels = (inbox["labels"] as Map? ?? {}).map(
+        (key, value) => MapEntry(key as String, value as bool),
+      );
+      final moves = (inbox["moves"] as List? ?? []).cast<Map>();
+      if (moves.isNotEmpty) {
+        final batches = [
+          for (final move in moves)
+            MemeMoveBatch(
+              id: "n${move["time"]}_${move["id"]}",
+              time: DateTime.fromMillisecondsSinceEpoch(move["time"] as int),
+              target: move["to"] as String,
+              sources: {move["id"] as String: move["from"] as String},
+            ),
+        ]..sort((a, b) => b.time.compareTo(a.time));
+        await _saveJournal([...batches, ...await getJournal()]);
+        _refreshGallery();
+      }
+      if (labels.isNotEmpty) {
+        await MemeClassifierService.instance.addLabels(labels);
+      }
+      if (labels.isNotEmpty || moves.isNotEmpty) {
+        _logger.info(
+          "Imported ${labels.length} answers and ${moves.length} moves "
+          "from notifications",
+        );
+      }
+    } catch (e, s) {
+      _logger.warning("Failed to import the notification inbox", e, s);
+    }
+  }
+
+  Future<bool> isDownloadWatchEnabled() async =>
+      await _channel.invokeMethod<bool>("isDownloadWatchEnabled") ?? false;
+
+  Future<void> setDownloadWatchEnabled(bool enabled) =>
+      _channel.invokeMethod("setDownloadWatchEnabled", {"enabled": enabled});
+
+  /// Android 12+: with "Media management" access moves need no confirmation.
+  Future<bool> canManageMedia() async =>
+      await _channel.invokeMethod<bool>("canManageMedia") ?? false;
+
+  Future<void> requestManageMedia() => _channel.invokeMethod("requestManageMedia");
 
   Future<Map<String, String?>> _relativePaths(List<String> ids) async {
     final result = await _channel.invokeMapMethod<String, String?>(

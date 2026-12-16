@@ -15,10 +15,13 @@ import "package:photos/models/file_load_result.dart";
 import "package:photos/models/gallery_type.dart";
 import "package:photos/models/selected_files.dart";
 import "package:photos/service_locator.dart";
+import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/services/sync/remote_sync_service.dart";
+import "package:photos/ui/folders/folder_smart_header.dart";
 import "package:photos/ui/viewer/actions/file_selection_overlay_bar.dart";
 import "package:photos/ui/viewer/gallery/device/backup_header_widget.dart";
 import "package:photos/ui/viewer/gallery/device/skipped_device_folder_page.dart";
+import "package:photos/ui/viewer/gallery/empty_state.dart";
 import "package:photos/ui/viewer/gallery/gallery.dart";
 import "package:photos/ui/viewer/gallery/gallery_app_bar_widget.dart";
 import "package:photos/ui/viewer/gallery/state/gallery_boundaries_provider.dart";
@@ -58,8 +61,19 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
   }) async {
     final int? userID = Configuration.instance.getUserID();
     final generation = ++_loadGeneration;
+    var collection = widget.deviceCollection;
+    if (collection.id.startsWith(kPendingFolderPrefix)) {
+      // A folder created in the app: once something was moved into it,
+      // MediaStore has a real bucket with the same name.
+      final lower = collection.name.toLowerCase();
+      collection =
+          (await FilesDB.instance.getDeviceCollections()).firstWhereOrNull(
+            (c) => c.name.toLowerCase() == lower,
+          ) ??
+          collection;
+    }
     final result = await FilesDB.instance.getFilesInDeviceCollection(
-      widget.deviceCollection,
+      collection,
       userID,
       creationStartTime,
       creationEndTime,
@@ -87,9 +101,12 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
       widget.deviceCollection.name,
       _selectedFiles,
       coverAppBarKey: _coverAppBarKey,
-      subtitle: _shouldBackup ? l10n.backedUpAutomatically : l10n.notBackedUp,
+      subtitle: isLocalGalleryMode
+          ? null
+          : (_shouldBackup ? l10n.backedUpAutomatically : l10n.notBackedUp),
       deviceCollection: widget.deviceCollection,
-      cover: _cover,
+      // Local gallery: a compact app bar instead of the big cover header.
+      cover: isLocalGalleryMode ? null : _cover,
       coverHeroTag:
           widget.coverHeroTag ?? "device_folder:${widget.deviceCollection.id}",
       isDeviceFolderBackedUp: _shouldBackup,
@@ -110,7 +127,17 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
       tagPrefix: "device_folder_files:${widget.deviceCollection.id}",
       galleryType: GalleryType.localFolder,
       selectedFiles: _selectedFiles,
-      header: Configuration.instance.hasConfiguredAccount()
+      emptyState: isLocalGalleryMode
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(l10n.folderEmpty, textAlign: TextAlign.center),
+              ),
+            )
+          : const EmptyState(),
+      header: isLocalGalleryMode
+          ? FolderSmartHeader(widget.deviceCollection.name)
+          : Configuration.instance.hasConfiguredAccount()
           ? BackupHeaderWidget(
               widget.deviceCollection,
               shouldBackup: _shouldBackup,

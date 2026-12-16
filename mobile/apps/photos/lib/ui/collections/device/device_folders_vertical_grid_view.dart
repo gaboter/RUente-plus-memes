@@ -15,11 +15,14 @@ import 'package:photos/events/backup_folders_updated_event.dart';
 import 'package:photos/events/local_photos_updated_event.dart';
 import 'package:photos/models/device_collection.dart';
 import "package:photos/service_locator.dart";
+import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/settings/local_settings.dart";
 import "package:photos/ui/collections/device/device_folder_list_item.dart";
 import "package:photos/ui/collections/device/device_folder_row_item.dart";
 import 'package:photos/ui/components/searchable_appbar.dart';
+import "package:photos/ui/folders/folder_settings_sheet.dart";
 import "package:photos/ui/tabs/albums/empty_states/on_device_empty_state.dart";
+import "package:photos/ui/viewer/gallery/device/device_folder_page.dart";
 import 'package:photos/ui/viewer/gallery/empty_state.dart';
 import "package:photos/utils/device_collection_sort_util.dart";
 
@@ -132,6 +135,7 @@ class _DeviceFolderVerticalGridViewBodyState
         .listen((_) {
           _refreshDeviceCollections();
         });
+    FolderStyleService.instance.revision.addListener(_refreshDeviceCollections);
     _localFilesSubscription = Bus.instance.on<LocalPhotosUpdatedEvent>().listen(
       (_) {
         _debouncer.run(() async {
@@ -146,6 +150,15 @@ class _DeviceFolderVerticalGridViewBodyState
     final deviceCollections = await FilesDB.instance.getDeviceCollections(
       includeCoverThumbnail: true,
     );
+    final styles = FolderStyleService.instance;
+    await styles.init();
+    final pending = await styles.pendingFolders({
+      for (final c in deviceCollections) c.name,
+    });
+    deviceCollections.addAll([
+      for (final name in pending)
+        DeviceCollection("$kPendingFolderPrefix$name", name),
+    ]);
     _cachedDeviceCollections = deviceCollections;
     _cachedUserID = userID;
     return deviceCollections;
@@ -279,12 +292,21 @@ class _DeviceFolderVerticalGridViewBodyState
               sideOfThumbnail / (sideOfThumbnail + gridItemTextHeight),
         ),
         delegate: SliverChildBuilderDelegate((BuildContext context, int index) {
+          if (_showNewFolderTile) {
+            if (index == 0) {
+              return _NewFolderTile(
+                sideOfThumbnail: sideOfThumbnail,
+                onTap: () => _createFolder(deviceCollections),
+              );
+            }
+            index--;
+          }
           final deviceCollection = deviceCollections[index];
           return DeviceFolderRowItem(
             deviceCollection,
             sideOfThumbnail: sideOfThumbnail,
           );
-        }, childCount: deviceCollections.length),
+        }, childCount: deviceCollections.length + (_showNewFolderTile ? 1 : 0)),
       ),
     );
   }
@@ -299,13 +321,42 @@ class _DeviceFolderVerticalGridViewBodyState
       ),
       sliver: SliverList.builder(
         itemBuilder: (context, index) {
+          if (_showNewFolderTile) {
+            if (index == 0) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: listItemSpacing / 2,
+                ),
+                child: _NewFolderListItem(
+                  onTap: () => _createFolder(deviceCollections),
+                ),
+              );
+            }
+            index--;
+          }
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: listItemSpacing / 2),
             child: DeviceFolderListItem(deviceCollections[index]),
           );
         },
-        itemCount: deviceCollections.length,
+        itemCount: deviceCollections.length + (_showNewFolderTile ? 1 : 0),
       ),
+    );
+  }
+
+  bool get _showNewFolderTile =>
+      isLocalGalleryMode && widget.searchQuery.isEmpty;
+
+  Future<void> _createFolder(List<DeviceCollection> existing) async {
+    final name = await showFolderSettingsSheet(
+      context,
+      existingNames: {for (final c in existing) c.name},
+    );
+    if (name == null || !mounted) return;
+    _refreshDeviceCollections();
+    await routeToPage(
+      context,
+      DeviceFolderPage(DeviceCollection("$kPendingFolderPrefix$name", name)),
     );
   }
 
@@ -325,9 +376,76 @@ class _DeviceFolderVerticalGridViewBodyState
 
   @override
   void dispose() {
+    FolderStyleService.instance.revision.removeListener(
+      _refreshDeviceCollections,
+    );
     _backupFoldersUpdatedEvent?.cancel();
     _localFilesSubscription?.cancel();
     _debouncer.cancelDebounceTimer();
     super.dispose();
+  }
+}
+
+class _NewFolderTile extends StatelessWidget {
+  final double sideOfThumbnail;
+  final VoidCallback onTap;
+
+  const _NewFolderTile({required this.sideOfThumbnail, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.componentColors;
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: sideOfThumbnail,
+            height: sideOfThumbnail,
+            decoration: BoxDecoration(
+              color: colors.fillLight,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: colors.strokeFaint, width: 1.5),
+            ),
+            child: Icon(Icons.add_rounded, size: 40, color: colors.textLight),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            context.strings.folderNew,
+            style: TextStyles.body.copyWith(color: colors.textBase),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NewFolderListItem extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _NewFolderListItem({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.componentColors;
+    return ListTile(
+      onTap: onTap,
+      leading: Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: colors.fillLight,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(Icons.add_rounded, color: colors.textLight),
+      ),
+      title: Text(
+        context.strings.folderNew,
+        style: TextStyles.body.copyWith(color: colors.textBase),
+      ),
+    );
   }
 }

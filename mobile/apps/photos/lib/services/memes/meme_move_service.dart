@@ -81,7 +81,32 @@ class MemeMoveService {
 
   /// Moves [files] into `Pictures/Memes`. Android may ask the user to allow
   /// the change; files the user did not allow stay where they are.
-  Future<MemeMoveResult> moveToMemes(List<EnteFile> files) async {
+  Future<MemeMoveResult> moveToMemes(List<EnteFile> files) =>
+      moveToFolder(files, memesRelativePath);
+
+  /// Where a folder lives on disk: the relative path of one of its files
+  /// ([memberIds]), or `Pictures/<name>/` for a folder with no files yet.
+  Future<String> relativePathForFolder(
+    String name,
+    Iterable<String> memberIds,
+  ) async {
+    if (memberIds.isNotEmpty) {
+      final paths = await _relativePaths(memberIds.take(5).toList());
+      final path = paths.values.whereType<String>().firstOrNull;
+      if (path != null && path.isNotEmpty) {
+        return path.endsWith("/") ? path : "$path/";
+      }
+    }
+    final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), "_").trim();
+    return "Pictures/$safe/";
+  }
+
+  /// Moves [files] into [relativePath] (e.g. `Pictures/Cats/`) and records
+  /// the move in the journal.
+  Future<MemeMoveResult> moveToFolder(
+    List<EnteFile> files,
+    String relativePath,
+  ) async {
     final ids = [
       for (final file in files)
         if (file.localID != null) file.localID!,
@@ -89,7 +114,7 @@ class MemeMoveService {
     if (ids.isEmpty) return const MemeMoveResult(0, 0, null);
 
     final sources = await _relativePaths(ids);
-    final moved = await _move(ids, memesRelativePath);
+    final moved = await _move(ids, relativePath);
     final movedIds = [
       for (final id in ids)
         if (moved[id] == true) id,
@@ -99,14 +124,14 @@ class MemeMoveService {
       batch = MemeMoveBatch(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         time: DateTime.now(),
-        target: memesRelativePath,
-        sources: {
-          for (final id in movedIds) id: sources[id] ?? "Pictures/",
-        },
+        target: relativePath,
+        sources: {for (final id in movedIds) id: sources[id] ?? "Pictures/"},
       );
       await _saveJournal([batch, ...await getJournal()]);
     }
-    _logger.info("Moved ${movedIds.length} of ${ids.length} files to memes");
+    _logger.info(
+      "Moved ${movedIds.length} of ${ids.length} files to $relativePath",
+    );
     _refreshGallery();
     return MemeMoveResult(movedIds.length, ids.length - movedIds.length, batch);
   }
@@ -193,7 +218,8 @@ class MemeMoveService {
   Future<bool> canManageMedia() async =>
       await _channel.invokeMethod<bool>("canManageMedia") ?? false;
 
-  Future<void> requestManageMedia() => _channel.invokeMethod("requestManageMedia");
+  Future<void> requestManageMedia() =>
+      _channel.invokeMethod("requestManageMedia");
 
   Future<Map<String, String?>> _relativePaths(List<String> ids) async {
     final result = await _channel.invokeMapMethod<String, String?>(

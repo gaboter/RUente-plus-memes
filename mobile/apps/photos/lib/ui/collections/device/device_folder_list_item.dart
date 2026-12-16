@@ -4,8 +4,11 @@ import 'package:ente_strings/ente_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:photos/models/device_collection.dart';
 import "package:photos/service_locator.dart";
+import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/ui/components/collection_share_badge.dart";
 import "package:photos/ui/components/thumbnail_list_item.dart";
+import "package:photos/ui/folders/folder_emoji_icon.dart";
+import "package:photos/ui/folders/folder_settings_sheet.dart";
 import 'package:photos/ui/viewer/file/thumbnail_widget.dart';
 import 'package:photos/ui/viewer/gallery/device/device_folder_page.dart';
 
@@ -28,6 +31,8 @@ class DeviceFolderListItem extends StatelessWidget {
           useFadeTransition: true,
         );
       },
+      onLongPress: () =>
+          showFolderSettingsSheet(context, folderName: deviceCollection.name),
       leading: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -39,14 +44,29 @@ class DeviceFolderListItem extends StatelessWidget {
               borderRadius: BorderRadius.circular(
                 ThumbnailListItem.defaultLeadingRadius,
               ),
-              child: ThumbnailWidget(
-                deviceCollection.thumbnail!,
-                shouldShowSyncStatus: false,
-                key: Key(
-                  "device_folder:" +
-                      deviceCollection.name +
-                      deviceCollection.thumbnail!.tag,
-                ),
+              child: ValueListenableBuilder<int>(
+                valueListenable: FolderStyleService.instance.revision,
+                builder: (context, _, _) {
+                  final style = FolderStyleService.instance.styleOf(
+                    deviceCollection.name,
+                  );
+                  if (style?.hasIcon == true ||
+                      deviceCollection.thumbnail == null) {
+                    return FolderEmojiIcon.forStyle(
+                      style,
+                      size: ThumbnailListItem.defaultLeadingSize,
+                    );
+                  }
+                  return ThumbnailWidget(
+                    deviceCollection.thumbnail!,
+                    shouldShowSyncStatus: false,
+                    key: Key(
+                      "device_folder:" +
+                          deviceCollection.name +
+                          deviceCollection.thumbnail!.tag,
+                    ),
+                  );
+                },
               ),
             ),
           ),

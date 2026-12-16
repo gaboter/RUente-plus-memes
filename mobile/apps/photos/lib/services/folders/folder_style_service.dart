@@ -1,0 +1,206 @@
+import "dart:convert";
+
+import "package:flutter/material.dart";
+import "package:shared_preferences/shared_preferences.dart";
+
+/// Id prefix of folders created in the app that hold no files yet.
+const kPendingFolderPrefix = "pending:";
+
+/// How a device folder looks and what it should collect.
+class FolderStyle {
+  /// Shown instead of the cover photo when set.
+  final String? emoji;
+  final int? color;
+
+  /// What belongs in the folder, in plain words (CLIP text query).
+  final String prompt;
+
+  /// Look for matching photos after each indexing pass.
+  final bool autoCollect;
+
+  const FolderStyle({
+    this.emoji,
+    this.color,
+    this.prompt = "",
+    this.autoCollect = false,
+  });
+
+  bool get hasIcon => emoji != null && emoji!.isNotEmpty;
+
+  Color get colorOrDefault => Color(color ?? FolderStyleService.palette.first);
+
+  FolderStyle copyWith({
+    String? emoji,
+    int? color,
+    String? prompt,
+    bool? autoCollect,
+    bool clearEmoji = false,
+  }) => FolderStyle(
+    emoji: clearEmoji ? null : (emoji ?? this.emoji),
+    color: color ?? this.color,
+    prompt: prompt ?? this.prompt,
+    autoCollect: autoCollect ?? this.autoCollect,
+  );
+
+  Map<String, dynamic> toJson() => {
+    if (emoji != null) "e": emoji,
+    if (color != null) "c": color,
+    if (prompt.isNotEmpty) "p": prompt,
+    if (autoCollect) "a": true,
+  };
+
+  static FolderStyle fromJson(Map<String, dynamic> json) => FolderStyle(
+    emoji: json["e"] as String?,
+    color: json["c"] as int?,
+    prompt: json["p"] as String? ?? "",
+    autoCollect: json["a"] as bool? ?? false,
+  );
+}
+
+/// Per-folder emoji, colour and collecting prompt, plus folders the user
+/// created that have no files yet. Folders are keyed by name, because a
+/// MediaStore bucket only exists once it holds a file.
+class FolderStyleService {
+  FolderStyleService._();
+
+  static final instance = FolderStyleService._();
+
+  static const _kStyles = "folders.styles";
+  static const _kPending = "folders.pending";
+
+  /// Soft tints that read well with an emoji on top, light and dark theme.
+  static const palette = <int>[
+    0xFFFFD166, // sunflower
+    0xFFFF9F68, // apricot
+    0xFFFF6B6B, // coral
+    0xFFF78FB3, // rose
+    0xFFC39BFF, // lilac
+    0xFF8E9BFF, // periwinkle
+    0xFF5DADE2, // sky
+    0xFF48C9B0, // teal
+    0xFF7BD389, // mint
+    0xFFB5D96A, // lime
+    0xFFC8A27A, // latte
+    0xFF9AA5B1, // slate
+  ];
+
+  static const suggestedEmojis = <String>[
+    "😂",
+    "🤡",
+    "🐱",
+    "🐶",
+    "🍔",
+    "☕",
+    "🌅",
+    "🏖️",
+    "🏔️",
+    "🌿",
+    "🌸",
+    "🚗",
+    "✈️",
+    "🏠",
+    "🎉",
+    "🎂",
+    "❤️",
+    "👶",
+    "👨‍👩‍👧",
+    "🎓",
+    "💼",
+    "🧾",
+    "📄",
+    "📸",
+    "🎮",
+    "🎵",
+    "⚽",
+    "🏋️",
+    "🎨",
+    "📚",
+    "🛒",
+    "💡",
+    "🔧",
+    "🐾",
+    "🌙",
+    "⭐",
+    "🔥",
+    "💬",
+    "🖼️",
+    "📁",
+  ];
+
+  /// Bumped on every change so folder tiles can rebuild.
+  final revision = ValueNotifier<int>(0);
+
+  Map<String, FolderStyle>? _styles;
+  List<String>? _pending;
+
+  static String _key(String name) => name.trim().toLowerCase();
+
+  Future<void> _load() async {
+    if (_styles != null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_kStyles);
+    _styles = raw == null
+        ? {}
+        : (jsonDecode(raw) as Map<String, dynamic>).map(
+            (k, v) =>
+                MapEntry(k, FolderStyle.fromJson(v as Map<String, dynamic>)),
+          );
+    _pending = prefs.getStringList(_kPending) ?? [];
+  }
+
+  /// Loads the stored styles; call once before using [styleOf].
+  Future<void> init() => _load();
+
+  /// Synchronous lookup for tiles; empty until [init] completed.
+  FolderStyle? styleOf(String folderName) => _styles?[_key(folderName)];
+
+  Future<FolderStyle> getStyle(String folderName) async {
+    await _load();
+    return _styles![_key(folderName)] ?? const FolderStyle();
+  }
+
+  Future<void> setStyle(String folderName, FolderStyle style) async {
+    await _load();
+    _styles![_key(folderName)] = style;
+    await _save();
+  }
+
+  Future<Map<String, FolderStyle>> allStyles() async {
+    await _load();
+    return Map.of(_styles!);
+  }
+
+  /// Folders created in the app that do not exist on disk yet.
+  Future<List<String>> pendingFolders(Set<String> existingNames) async {
+    await _load();
+    final existing = {for (final n in existingNames) _key(n)};
+    final before = _pending!.length;
+    _pending!.removeWhere((name) => existing.contains(_key(name)));
+    if (_pending!.length != before) await _save(notify: false);
+    return List.of(_pending!);
+  }
+
+  Future<void> addPendingFolder(String name, FolderStyle style) async {
+    await _load();
+    if (!_pending!.any((n) => _key(n) == _key(name))) _pending!.add(name);
+    _styles![_key(name)] = style;
+    await _save();
+  }
+
+  Future<void> removePendingFolder(String name) async {
+    await _load();
+    _pending!.removeWhere((n) => _key(n) == _key(name));
+    _styles!.remove(_key(name));
+    await _save();
+  }
+
+  Future<void> _save({bool notify = true}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _kStyles,
+      jsonEncode(_styles!.map((k, v) => MapEntry(k, v.toJson()))),
+    );
+    await prefs.setStringList(_kPending, _pending!);
+    if (notify) revision.value++;
+  }
+}

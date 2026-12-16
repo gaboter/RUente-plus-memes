@@ -3,12 +3,12 @@ import "dart:math" as math;
 import "dart:typed_data" show Float32List;
 
 import "package:flutter_rust_bridge/flutter_rust_bridge.dart" show Int64List;
-
 import "package:logging/logging.dart";
 import "package:photos/db/ml/db.dart";
 import "package:photos/db/offline_files_db.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/models/file/file_type.dart";
+import "package:photos/services/folders/clip_scoring.dart";
 import "package:photos/services/machine_learning/semantic_search/semantic_search_service.dart";
 import "package:photos/services/search_service.dart";
 import "package:photos/src/rust/api/ml_db_api.dart" as rust;
@@ -63,7 +63,6 @@ class MemeClassifierService {
 
   static const defaultThreshold = 0.5;
   static const _logitScale = 100.0;
-  static const _featureScale = 10.0;
   static const _blendPrior = 40.0;
 
   static const _kThreshold = "memes.threshold";
@@ -103,10 +102,10 @@ class MemeClassifierService {
   Future<void> _saveLabels(Map<String, bool> labels) async =>
       (await _prefs).setString(_kLabels, jsonEncode(labels));
 
-  Future<_LogisticModel?> _loadModel() async {
+  Future<ClipLogisticModel?> _loadModel() async {
     final raw = (await _prefs).getString(_kModel);
     if (raw == null) return null;
-    return _LogisticModel.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    return ClipLogisticModel.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
 
   /// Returns photos that look like memes, best first, excluding photos that
@@ -126,14 +125,19 @@ class MemeClassifierService {
         if (file.localID != null) file.localID!: file,
     };
 
+    // Files already in the memes folder, read from the MediaStore bucket
+    // mapping (the file's cached folder name can lag behind a move).
+    final inMemes = await localIdsInDeviceFolder(kMemesFolderName);
+
     final candidates = <MemeCandidate>[];
     scores.forEach((intId, score) {
       if (score < minScore) return;
       final localId = localIds[intId];
       if (localId == null || labels[localId] == false) return;
+      if (inMemes.contains(localId)) return;
       final file = localIdToFile[localId];
       if (file == null || file.fileType != FileType.image) return;
-      if (file.deviceFolder == kMemesFolderName) return;
+      if (file.deviceFolder?.toLowerCase() == "memes") return;
       candidates.add(MemeCandidate(file, score));
     });
     candidates.sort((a, b) => b.score.compareTo(a.score));
@@ -160,7 +164,8 @@ class MemeClassifierService {
   /// Adds answers keyed by MediaStore id (from the notification shade).
   Future<void> addLabels(Map<String, bool> answers) async {
     if (answers.isEmpty) return;
-    final labels = await getLabels()..addAll(answers);
+    final labels = await getLabels()
+      ..addAll(answers);
     await _saveLabels(labels);
     try {
       await retrain();
@@ -197,18 +202,15 @@ class MemeClassifierService {
       final localId = intToLocal[embedding.fileId.toInt()];
       final label = localId != null ? labels[localId] : null;
       if (label == null) continue;
-      final x = _normalized(embedding.embedding);
-      xs.add([
-        for (final v in x) v * _featureScale,
-        _zeroShot(x, prompts),
-      ]);
+      final x = normalizedVector(embedding.embedding);
+      xs.add(ClipLogisticModel.features(x, _zeroShot(x, prompts)));
       ys.add(label ? 1.0 : 0.0);
     }
     if (!ys.contains(1.0) || !ys.contains(0.0)) {
       _logger.info("Not enough answers to train yet (${ys.length})");
       return;
     }
-    final model = _LogisticModel.train(xs, ys)..sampleCount = ys.length;
+    final model = ClipLogisticModel.train(xs, ys)..sampleCount = ys.length;
     await (await _prefs).setString(_kModel, jsonEncode(model.toJson()));
     _logger.info("Trained meme classifier on ${ys.length} answers");
   }
@@ -258,8 +260,10 @@ class MemeClassifierService {
     final perFile = <int, List<double>>{};
     for (final (queryIndex, matches) in results.indexed) {
       for (final match in matches) {
-        (perFile[match.fileId.toInt()] ??= List.filled(queries.length, 0))[
-            queryIndex] = match.similarity;
+        (perFile[match.fileId.toInt()] ??= List.filled(
+          queries.length,
+          0,
+        ))[queryIndex] = match.similarity;
       }
     }
     final posCount = prompts.positive.length;
@@ -274,7 +278,7 @@ class MemeClassifierService {
       );
       if (model == null) return MapEntry(fileId, zeroShot);
       final personal = model.predict(
-        sims[posCount + negCount] * _featureScale,
+        sims[posCount + negCount] * ClipLogisticModel.featureScale,
         zeroShot,
       );
       return MapEntry(fileId, (1 - blend) * zeroShot + blend * personal);
@@ -291,13 +295,13 @@ class MemeClassifierService {
 
   static double _zeroShot(List<double> x, _PromptEmbeddings prompts) =>
       _zeroShotFromSims(
-        [for (final p in prompts.positive) _dot(x, p)],
-        [for (final p in prompts.negative) _dot(x, p)],
+        [for (final p in prompts.positive) dot(x, p)],
+        [for (final p in prompts.negative) dot(x, p)],
       );
 
   static double _zeroShotFromSims(List<double> pos, List<double> neg) {
     final logit = _logSumExp(pos) - _logSumExp(neg);
-    return _sigmoid(logit);
+    return sigmoid(logit);
   }
 
   static double _logSumExp(List<double> sims) {
@@ -309,100 +313,11 @@ class MemeClassifierService {
     }
     return m + math.log(sum);
   }
-
-  static List<double> _normalized(List<double> v) {
-    var norm = 0.0;
-    for (final x in v) {
-      norm += x * x;
-    }
-    norm = math.sqrt(norm);
-    return [for (final x in v) x / norm];
-  }
-
-  static double _dot(List<double> a, List<double> b) {
-    var s = 0.0;
-    for (var i = 0; i < a.length; i++) {
-      s += a[i] * b[i];
-    }
-    return s;
-  }
 }
-
-double _sigmoid(double x) => 1 / (1 + math.exp(-x));
 
 class _PromptEmbeddings {
   final List<List<double>> positive;
   final List<List<double>> negative;
 
   const _PromptEmbeddings(this.positive, this.negative);
-}
-
-/// p = σ(w·(10·x) + c·zeroShot + b), trained with L2-regularized gradient
-/// descent. [embeddingWeights] are stored so that the dot product with an
-/// embedding can be computed by the Rust CLIP scan.
-class _LogisticModel {
-  final List<double> embeddingWeights;
-  final double zeroShotWeight;
-  final double bias;
-  int sampleCount;
-
-  _LogisticModel(
-    this.embeddingWeights,
-    this.zeroShotWeight,
-    this.bias,
-    this.sampleCount,
-  );
-
-  double predict(double scaledDot, double zeroShot) =>
-      _sigmoid(scaledDot + zeroShotWeight * zeroShot + bias);
-
-  static _LogisticModel train(
-    List<List<double>> xs,
-    List<double> ys, {
-    int iterations = 300,
-    double learningRate = 0.5,
-    double l2 = 1.0,
-  }) {
-    final dims = xs.first.length;
-    final w = List<double>.filled(dims, 0);
-    var b = 0.0;
-    final n = xs.length;
-    for (var it = 0; it < iterations; it++) {
-      final grad = List<double>.filled(dims, 0);
-      var gradB = 0.0;
-      for (var i = 0; i < n; i++) {
-        var z = b;
-        final x = xs[i];
-        for (var d = 0; d < dims; d++) {
-          z += w[d] * x[d];
-        }
-        final err = _sigmoid(z) - ys[i];
-        for (var d = 0; d < dims; d++) {
-          grad[d] += err * x[d];
-        }
-        gradB += err;
-      }
-      for (var d = 0; d < dims; d++) {
-        w[d] -= learningRate * (grad[d] / n + l2 * w[d] / n);
-      }
-      b -= learningRate * gradB / n;
-    }
-    // The first dims-1 weights multiply 10·x: at prediction time the Rust
-    // scan computes w·x, which is multiplied by 10 before [predict].
-    return _LogisticModel(w.sublist(0, dims - 1), w[dims - 1], b, n);
-  }
-
-  Map<String, dynamic> toJson() => {
-    "w": embeddingWeights,
-    "c": zeroShotWeight,
-    "b": bias,
-    "n": sampleCount,
-  };
-
-  static _LogisticModel fromJson(Map<String, dynamic> json) => _LogisticModel(
-    (json["w"] as List).map((e) => (e as num).toDouble()).toList(),
-    (json["c"] as num).toDouble(),
-    (json["b"] as num).toDouble(),
-    json["n"] as int,
-  );
 }

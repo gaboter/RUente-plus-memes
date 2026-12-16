@@ -23,6 +23,7 @@ import "package:photos/models/ml/face/face.dart";
 import "package:photos/models/ml/ml_versions.dart";
 import "package:photos/module/download/file.dart";
 import "package:photos/service_locator.dart";
+import "package:photos/services/folders/folder_classifier_service.dart";
 import "package:photos/services/language_service.dart";
 import "package:photos/services/machine_learning/face_ml/face_clustering/face_clustering.dart";
 import "package:photos/services/machine_learning/face_ml/face_clustering/face_clustering_service.dart";
@@ -652,6 +653,22 @@ class MLService {
                 channelID: "memes",
                 channelName: strings.memesTitle,
                 payload: "gallerymem://memes",
+              );
+            },
+          ),
+        );
+        unawaited(
+          FolderClassifierService.instance.runAutoCollect(
+            notify: (folder, count) async {
+              final strings = await LanguageService.locals;
+              await NotificationService.instance.showNotification(
+                strings.folderNotificationTitle(name: folder),
+                strings.folderNotificationBody(count: count),
+                id: (folder.hashCode & 0x3fffffff) + 1,
+                channelID: "folders",
+                channelName: strings.folderCollect,
+                payload:
+                    "gallerymem://folder?name=${Uri.encodeQueryComponent(folder)}",
               );
             },
           ),

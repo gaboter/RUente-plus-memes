@@ -46,6 +46,7 @@ import "package:photos/ui/collections/collection_action_sheet.dart";
 import "package:photos/ui/components/buttons/button_widget.dart";
 import "package:photos/ui/components/models/button_type.dart";
 import "package:photos/ui/extents_page_view.dart";
+import "package:photos/ui/folders/folder_collect_page.dart";
 import "package:photos/ui/home/christmas/christmas_pull_animation.dart";
 import "package:photos/ui/home/christmas/christmas_utils.dart";
 import "package:photos/ui/home/christmas/snow_fall_overlay.dart";
@@ -124,7 +125,6 @@ class _HomeWidgetState extends State<HomeWidget> {
   _christmasBannerEventSubscription;
   late StreamSubscription<AppModeChangedEvent> _appModeChangedEventSubscription;
 
-
   List<int> get _tabIndices => homeTabIndices(showFeed: !isLocalGalleryMode);
 
   @override
@@ -190,10 +190,9 @@ class _HomeWidgetState extends State<HomeWidget> {
         flagService.flags;
       }
     });
-    _triggerLogoutEvent = Bus.instance.on<TriggerLogoutEvent>().listen((
-      event,
-    ) async {
-    });
+    _triggerLogoutEvent = Bus.instance.on<TriggerLogoutEvent>().listen(
+      (event) async {},
+    );
     _loggedOutEvent = Bus.instance.on<UserLoggedOutEvent>().listen((event) {
       _logger.info('logged out, selectTab index to 0');
       _scaffoldKey.currentState?.closeDrawer();
@@ -349,7 +348,6 @@ class _HomeWidgetState extends State<HomeWidget> {
     if (!mounted || _isGuestViewActive || value.isEmpty) {
       return;
     }
-
 
     if (await _consumeAndroidMediaViewIntent()) {
       if (!mounted || _isGuestViewActive) return;
@@ -878,6 +876,12 @@ class _HomeWidgetState extends State<HomeWidget> {
         AppNavigationService.instance.pushPage(const MemePreviewPage());
         return;
       }
+      final folder = uri?.queryParameters["name"];
+      if (uri != null && uri.host.toLowerCase() == "folder" && folder != null) {
+        // ignore: unawaited_futures
+        AppNavigationService.instance.pushPage(FolderCollectPage(folder));
+        return;
+      }
       if (uri != null && uri.host.toLowerCase() == "rewind") {
         await RewindEntry.openWhenReady(context);
         return;
@@ -949,7 +953,6 @@ class _HomeWidgetState extends State<HomeWidget> {
     return !permissionService.hasGrantedPermissions() &&
         !backupPreferenceService.hasSkippedOnboardingPermission;
   }
-
 }
 
 class _TickerModeWhileRouteIsCurrent extends StatelessWidget {

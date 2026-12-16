@@ -11,6 +11,7 @@ import "package:photos/services/folders/folder_classifier_service.dart";
 import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/services/memes/meme_move_service.dart";
+import "package:photos/ui/folders/app_snack_bar.dart";
 import "package:photos/ui/folders/folder_emoji_icon.dart";
 import "package:photos/ui/folders/folder_settings_sheet.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
@@ -61,8 +62,19 @@ Future<bool> moveFilesToAlbum(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) =>
-        _AlbumPickerSheet(collections: collections, pending: pending),
+    builder: (_) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.6,
+      minChildSize: 0.25,
+      maxChildSize: 0.92,
+      snap: true,
+      // Dragging the list down from its top shrinks and closes the sheet.
+      builder: (context, controller) => _AlbumPickerSheet(
+        collections: collections,
+        pending: pending,
+        controller: controller,
+      ),
+    ),
   );
   if (picked == null || !context.mounted) return false;
   if (picked.createNew) {
@@ -121,16 +133,35 @@ class _Pick {
 class _AlbumPickerSheet extends StatelessWidget {
   final List<DeviceCollection> collections;
   final List<String> pending;
+  final ScrollController controller;
 
-  const _AlbumPickerSheet({required this.collections, required this.pending});
+  const _AlbumPickerSheet({
+    required this.collections,
+    required this.pending,
+    required this.controller,
+  });
 
   @override
   Widget build(BuildContext context) {
     final strings = context.strings;
     final colors = context.componentColors;
-    final sorted = [...collections]
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final styles = FolderStyleService.instance;
+    // "New album" first, then pinned albums in the user's order, then the
+    // rest by name; empty albums made in the app are listed like the others.
+    final pinOrder = styles.pinnedKeys;
+    int rank(String name) {
+      final i = pinOrder.indexOf(name.toLowerCase());
+      return i < 0 ? pinOrder.length : i;
+    }
+
+    final entries =
+        <(String, EnteFile?, int)>[
+          for (final name in pending) (name, null, 0),
+          for (final c in collections) (c.name, c.thumbnail, c.count),
+        ]..sort((a, b) {
+          final r = rank(a.$1).compareTo(rank(b.$1));
+          return r != 0 ? r : a.$1.toLowerCase().compareTo(b.$1.toLowerCase());
+        });
     Widget leading(String name, EnteFile? thumb) {
       final style = styles.styleOf(name);
       final Widget child;
@@ -146,58 +177,45 @@ class _AlbumPickerSheet extends StatelessWidget {
       return ClipRRect(borderRadius: BorderRadius.circular(10), child: child);
     }
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text(
-              strings.albumMoveTo,
-              style: TextStyles.h2.copyWith(color: colors.textBase),
-            ),
+    return ListView(
+      controller: controller,
+      padding: const EdgeInsets.only(bottom: 16),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text(
+            strings.albumMoveTo,
+            style: TextStyles.h2.copyWith(color: colors.textBase),
           ),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.only(bottom: 16),
-              children: [
-                ListTile(
-                  leading: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: colors.fillLight,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(Icons.add_rounded, color: colors.textLight),
-                  ),
-                  title: Text(strings.folderNew),
-                  onTap: () => Navigator.of(context).pop(const _Pick.create()),
-                ),
-                for (final name in pending)
-                  ListTile(
-                    leading: leading(name, null),
-                    title: Text(name),
-                    subtitle: Text(strings.itemCount(count: 0)),
-                    onTap: () => Navigator.of(context).pop(_Pick.album(name)),
-                  ),
-                for (final c in sorted)
-                  ListTile(
-                    leading: leading(c.name, c.thumbnail),
-                    title: Text(c.name),
-                    subtitle: Text(strings.itemCount(count: c.count)),
-                    onTap: () => Navigator.of(context).pop(_Pick.album(c.name)),
-                  ),
-              ],
+        ),
+        ListTile(
+          leading: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: colors.fillLight,
+              borderRadius: BorderRadius.circular(10),
             ),
+            child: Icon(Icons.add_rounded, color: colors.textLight),
           ),
-        ],
-      ),
+          title: Text(strings.folderNew),
+          onTap: () => Navigator.of(context).pop(const _Pick.create()),
+        ),
+        for (final (name, thumb, count) in entries)
+          ListTile(
+            leading: leading(name, thumb),
+            title: Text(name),
+            subtitle: Text(strings.itemCount(count: count)),
+            trailing: styles.isPinned(name)
+                ? Icon(
+                    Icons.push_pin_rounded,
+                    size: 18,
+                    color: colors.textLight,
+                  )
+                : null,
+            onTap: () => Navigator.of(context).pop(_Pick.album(name)),
+          ),
+      ],
     );
   }
 }
@@ -244,15 +262,9 @@ void showAlbumMoveResult(
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Row(
-          children: [
-            Icon(icon, color: Colors.white, size: 20),
-            const SizedBox(width: 12),
-            Expanded(child: Text(full)),
-          ],
-        ),
+      appSnackBar(
+        icon: icon,
+        content: Text(full),
         action: onUndo == null
             ? null
             : SnackBarAction(label: strings.undo, onPressed: onUndo),
@@ -289,7 +301,10 @@ Future<bool> deleteLocalAlbum(
   if (files.isEmpty) {
     await styles.forgetFolder(collection.name);
     messenger.showSnackBar(
-      SnackBar(content: Text(strings.albumDeleted(name: collection.name))),
+      appSnackBar(
+        icon: Icons.delete_outline_rounded,
+        content: Text(strings.albumDeleted(name: collection.name)),
+      ),
     );
     return true;
   }
@@ -360,7 +375,10 @@ Future<bool> deleteLocalAlbum(
     if (deleted.isEmpty) return false;
     await styles.forgetFolder(collection.name);
     messenger.showSnackBar(
-      SnackBar(content: Text(strings.albumDeleted(name: collection.name))),
+      appSnackBar(
+        icon: Icons.delete_outline_rounded,
+        content: Text(strings.albumDeleted(name: collection.name)),
+      ),
     );
     return true;
   }
@@ -372,7 +390,10 @@ Future<bool> deleteLocalAlbum(
   );
   if (result.moved == 0) {
     messenger.showSnackBar(
-      SnackBar(content: Text(strings.memesMoveFailed(count: result.failed))),
+      appSnackBar(
+        icon: Icons.error_rounded,
+        content: Text(strings.memesMoveFailed(count: result.failed)),
+      ),
     );
     return false;
   }
@@ -382,8 +403,8 @@ Future<bool> deleteLocalAlbum(
   final batch = result.batch;
   final text = strings.albumDeleted(name: collection.name);
   messenger.showSnackBar(
-    SnackBar(
-      behavior: SnackBarBehavior.floating,
+    appSnackBar(
+      icon: Icons.delete_outline_rounded,
       content: Text(
         result.failed > 0
             ? "$text. ${strings.memesMoveFailed(count: result.failed)}"

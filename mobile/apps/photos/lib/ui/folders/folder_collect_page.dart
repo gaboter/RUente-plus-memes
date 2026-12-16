@@ -7,6 +7,7 @@ import "package:photos/services/folders/folder_classifier_service.dart";
 import "package:photos/services/machine_learning/ml_exceptions.dart";
 import "package:photos/services/memes/meme_move_service.dart";
 import "package:photos/ui/folders/album_actions.dart";
+import "package:photos/ui/folders/app_snack_bar.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
 
 /// Shows photos that look like they belong in [folderName] with checkboxes;
@@ -92,7 +93,9 @@ class _FolderCollectPageState extends State<FolderCollectPage> {
             : () async {
                 final restored = await mover.undo(batch.id);
                 messenger.showSnackBar(
-                  SnackBar(content: Text(strings.memesUndone(count: restored))),
+                  appSnackBar(
+                    content: Text(strings.memesUndone(count: restored)),
+                  ),
                 );
               },
       );
@@ -101,7 +104,7 @@ class _FolderCollectPageState extends State<FolderCollectPage> {
       _logger.severe("Failed to move into ${widget.folderName}", e, s);
       if (mounted) setState(() => _isMoving = false);
       messenger.showSnackBar(
-        SnackBar(content: Text(strings.somethingWentWrong)),
+        appSnackBar(content: Text(strings.somethingWentWrong)),
       );
     }
   }

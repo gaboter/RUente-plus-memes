@@ -9,6 +9,7 @@ import "package:intl/intl.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/services/memes/meme_move_service.dart";
 import "package:photos/services/notification_service.dart";
+import "package:photos/ui/folders/app_snack_bar.dart";
 import "package:photos/ui/memes/meme_preview_page.dart";
 
 class MemesSettingsPage extends StatefulWidget {
@@ -37,8 +38,8 @@ class _MemesSettingsPageState extends State<MemesSettingsPage> {
     await MemeMoveService.instance.importNotificationInbox();
     final askDownloads = await MemeMoveService.instance
         .isDownloadWatchEnabled();
-    final canManageMedia = !Platform.isAndroid ||
-        await MemeMoveService.instance.canManageMedia();
+    final canManageMedia =
+        !Platform.isAndroid || await MemeMoveService.instance.canManageMedia();
     final threshold = await _classifier.getThreshold();
     final auto = await _classifier.isAutoAfterIndexingEnabled();
     final labels = await _classifier.labelCount();
@@ -179,7 +180,9 @@ class _MemesSettingsPageState extends State<MemesSettingsPage> {
                 final messenger = ScaffoldMessenger.of(context);
                 final restored = await MemeMoveService.instance.undo(batch.id);
                 messenger.showSnackBar(
-                  SnackBar(content: Text(strings.memesUndone(count: restored))),
+                  appSnackBar(
+                    content: Text(strings.memesUndone(count: restored)),
+                  ),
                 );
                 await _reload();
               },

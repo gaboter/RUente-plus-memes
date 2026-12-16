@@ -295,21 +295,21 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
                       secondary: const Icon(Icons.push_pin_outlined),
                       title: Text(strings.albumPin),
                       subtitle: Text(strings.albumPinHint, style: labelStyle),
-                      // A pin instead of the plain dot: white pin on a
-                      // grey (off) or deep green (on) thumb.
+                      // Off: the usual dark dot. On: just a white pin, no
+                      // circle around it.
                       thumbColor: WidgetStateProperty.resolveWith(
                         (states) => states.contains(WidgetState.selected)
-                            ? const Color(0xFF2E7D32)
-                            : colors.textLight,
+                            ? Colors.transparent
+                            : null,
                       ),
                       thumbIcon: WidgetStateProperty.resolveWith(
-                        (states) => Icon(
-                          states.contains(WidgetState.selected)
-                              ? Icons.push_pin_rounded
-                              : Icons.push_pin_outlined,
-                          color: Colors.white,
-                          size: 16,
-                        ),
+                        (states) => states.contains(WidgetState.selected)
+                            ? const Icon(
+                                Icons.push_pin_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              )
+                            : null,
                       ),
                       value: _pinned,
                       onChanged: (v) => setState(() => _pinned = v),

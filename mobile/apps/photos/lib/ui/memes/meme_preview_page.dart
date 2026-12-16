@@ -5,6 +5,7 @@ import "package:logging/logging.dart";
 import "package:photos/services/machine_learning/ml_exceptions.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/services/memes/meme_move_service.dart";
+import "package:photos/ui/folders/app_snack_bar.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
 
 /// Shows detected memes with checkboxes; the ticked ones are moved to
@@ -65,7 +66,7 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
       );
       final batch = result.batch;
       messenger.showSnackBar(
-        SnackBar(
+        appSnackBar(
           content: Text(
             result.failed > 0
                 ? "${strings.memesMoved(count: result.moved)}. "
@@ -81,7 +82,9 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
                       batch.id,
                     );
                     messenger.showSnackBar(
-                      SnackBar(content: Text(strings.memesUndone(count: restored))),
+                      appSnackBar(
+                        content: Text(strings.memesUndone(count: restored)),
+                      ),
                     );
                   },
                 ),
@@ -92,7 +95,7 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
       _logger.severe("Failed to move memes", e, s);
       if (mounted) setState(() => _isMoving = false);
       messenger.showSnackBar(
-        SnackBar(content: Text(strings.somethingWentWrong)),
+        appSnackBar(content: Text(strings.somethingWentWrong)),
       );
     }
   }

@@ -67,9 +67,9 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
       // MediaStore has a real bucket with the same name.
       final lower = collection.name.toLowerCase();
       collection =
-          (await FilesDB.instance.getDeviceCollections()).firstWhereOrNull(
-            (c) => c.name.toLowerCase() == lower,
-          ) ??
+          mergeSameNamedCollections(
+            await FilesDB.instance.getDeviceCollections(),
+          ).firstWhereOrNull((c) => c.name.toLowerCase() == lower) ??
           collection;
     }
     final result = await FilesDB.instance.getFilesInDeviceCollection(

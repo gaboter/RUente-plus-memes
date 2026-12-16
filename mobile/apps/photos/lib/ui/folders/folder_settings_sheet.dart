@@ -54,6 +54,12 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
 
   bool get _isNew => widget.folderName == null;
 
+  /// The app's switch theme paints the "on" thumb in the track colour, so
+  /// the dot disappears; keep it white here.
+  static final _onThumb = WidgetStateProperty.resolveWith<Color?>(
+    (states) => states.contains(WidgetState.selected) ? Colors.white : null,
+  );
+
   bool get _isMemes =>
       widget.folderName?.toLowerCase() == kMemesFolderName.toLowerCase();
 
@@ -289,6 +295,22 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
                       secondary: const Icon(Icons.push_pin_outlined),
                       title: Text(strings.albumPin),
                       subtitle: Text(strings.albumPinHint, style: labelStyle),
+                      // A pin instead of the plain dot: white pin on a
+                      // grey (off) or deep green (on) thumb.
+                      thumbColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.selected)
+                            ? const Color(0xFF2E7D32)
+                            : colors.textLight,
+                      ),
+                      thumbIcon: WidgetStateProperty.resolveWith(
+                        (states) => Icon(
+                          states.contains(WidgetState.selected)
+                              ? Icons.push_pin_rounded
+                              : Icons.push_pin_outlined,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
                       value: _pinned,
                       onChanged: (v) => setState(() => _pinned = v),
                     ),
@@ -301,6 +323,7 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
                           strings.folderAiCollectorHint,
                           style: labelStyle,
                         ),
+                        thumbColor: _onThumb,
                         value: _style.aiEnabled,
                         onChanged: (v) => setState(
                           () => _style = _style.copyWith(aiEnabled: v),
@@ -359,6 +382,7 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
                           strings.folderAutoCollectHint,
                           style: labelStyle,
                         ),
+                        thumbColor: _onThumb,
                         value: _style.autoCollect,
                         onChanged: (v) => setState(
                           () => _style = _style.copyWith(autoCollect: v),

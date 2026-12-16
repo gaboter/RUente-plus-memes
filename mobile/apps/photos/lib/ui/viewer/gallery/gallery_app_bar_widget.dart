@@ -37,6 +37,7 @@ import "package:photos/ui/common/web_page.dart";
 import 'package:photos/ui/components/action_sheet_widget.dart';
 import 'package:photos/ui/components/buttons/button_widget.dart';
 import 'package:photos/ui/components/models/button_type.dart';
+import "package:photos/ui/folders/album_actions.dart";
 import "package:photos/ui/folders/folder_settings_sheet.dart";
 import 'package:photos/ui/notification/toast.dart';
 import 'package:photos/ui/tools/free_space_page.dart';
@@ -650,6 +651,17 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
                   ),
                 ),
               _slideshowMenuOption(strings),
+              if (isLocalGalleryMode)
+                _menuOption(
+                  AlbumPopupAction.delete,
+                  strings.albumDelete,
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedDelete01,
+                    size: IconSizes.small,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  labelColor: Theme.of(context).colorScheme.error,
+                ),
             ],
             onSelected: (AlbumPopupAction value) async {
               if (value == AlbumPopupAction.albumSlideshow) {
@@ -659,6 +671,12 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
                   context,
                   folderName: widget.deviceCollection!.name,
                 );
+              } else if (value == AlbumPopupAction.delete) {
+                final deleted = await deleteLocalAlbum(
+                  context,
+                  widget.deviceCollection!,
+                );
+                if (deleted && context.mounted) Navigator.of(context).pop();
               }
             },
           ),

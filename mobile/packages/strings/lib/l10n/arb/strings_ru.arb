@@ -5428,5 +5428,12 @@
   "albumAlreadyMany": "Все эти фото уже в альбоме «{name}»",
   "albumAddedPartly": "Добавлено в «{name}»: {moved}. Уже были там: {already}",
   "albumPin": "Закрепить альбом",
-  "albumPinHint": "Закреплённые альбомы идут первыми. Чтобы поменять их порядок, зажмите закреплённый альбом и перетащите."
+  "albumPinHint": "Закреплённые альбомы идут первыми. Чтобы поменять их порядок, зажмите закреплённый альбом и перетащите.",
+  "albumDelete": "Удалить альбом",
+  "albumDeleteTitle": "Удалить альбом «{name}»?",
+  "albumDeleteKeepPhotos": "Удалить только альбом",
+  "albumDeleteKeepPhotosHint": "Фото останутся в общей ленте, просто без альбома.",
+  "albumDeleteWithPhotos": "Удалить альбом и фото ({count})",
+  "albumDeleteWithPhotosHint": "Фото будут удалены с телефона.",
+  "albumDeleted": "Альбом «{name}» удалён"
 }

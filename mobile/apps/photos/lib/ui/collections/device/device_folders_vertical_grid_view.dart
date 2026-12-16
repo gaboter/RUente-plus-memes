@@ -148,9 +148,15 @@ class _DeviceFolderVerticalGridViewBodyState
 
   Future<List<DeviceCollection>> _loadDeviceCollections() async {
     final userID = Configuration.instance.getUserID();
-    final deviceCollections = await FilesDB.instance.getDeviceCollections(
+    var deviceCollections = await FilesDB.instance.getDeviceCollections(
       includeCoverThumbnail: true,
     );
+    if (isLocalGalleryMode) {
+      deviceCollections = mergeSameNamedCollections(deviceCollections)
+        ..removeWhere(
+          (c) => c.name.toLowerCase() == kUnsortedFolderName.toLowerCase(),
+        );
+    }
     final styles = FolderStyleService.instance;
     await styles.init();
     final pending = await styles.pendingFolders({

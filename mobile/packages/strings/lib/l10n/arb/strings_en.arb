@@ -5589,5 +5589,15 @@
   "albumAddedPartly": "Added to {name}: {moved}. Already there: {already}",
   "@albumAddedPartly": {"placeholders": {"name": {"type": "String"}, "moved": {"type": "int"}, "already": {"type": "int"}}},
   "albumPin": "Pin album",
-  "albumPinHint": "Pinned albums come first. Press and hold a pinned album, then drag it to change the order."
+  "albumPinHint": "Pinned albums come first. Press and hold a pinned album, then drag it to change the order.",
+  "albumDelete": "Delete album",
+  "albumDeleteTitle": "Delete album {name}?",
+  "@albumDeleteTitle": {"placeholders": {"name": {"type": "String"}}},
+  "albumDeleteKeepPhotos": "Delete album only",
+  "albumDeleteKeepPhotosHint": "The photos stay in your timeline, just not in an album.",
+  "albumDeleteWithPhotos": "Delete album and {count} photos",
+  "@albumDeleteWithPhotos": {"placeholders": {"count": {"type": "int"}}},
+  "albumDeleteWithPhotosHint": "The photos are deleted from the phone.",
+  "albumDeleted": "Album {name} deleted",
+  "@albumDeleted": {"placeholders": {"name": {"type": "String"}}}
 }

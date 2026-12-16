@@ -6,6 +6,10 @@ import "package:shared_preferences/shared_preferences.dart";
 /// Id prefix of folders created in the app that hold no files yet.
 const kPendingFolderPrefix = "pending:";
 
+/// Where "delete album only" puts the photos (`Pictures/Без альбома`).
+/// Hidden from the album list; the photos stay in the timeline.
+const kUnsortedFolderName = "Без альбома";
+
 /// How a device folder looks and what it should collect.
 class FolderStyle {
   /// Shown instead of the cover photo when set.
@@ -221,6 +225,16 @@ class FolderStyleService {
     await _load();
     if (!_pending!.any((n) => _key(n) == _key(name))) _pending!.add(name);
     _styles![_key(name)] = style;
+    await _save();
+  }
+
+  /// Forgets everything about an album (style, pin, pending entry).
+  Future<void> forgetFolder(String name) async {
+    await _load();
+    final key = _key(name);
+    _pending!.removeWhere((n) => _key(n) == key);
+    _styles!.remove(key);
+    _pinned.remove(key);
     await _save();
   }
 

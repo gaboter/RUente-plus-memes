@@ -1,6 +1,7 @@
 import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
+import "package:photos/core/configuration.dart";
 import "package:photos/db/device_files_db.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/models/device_collection.dart";
@@ -13,6 +14,7 @@ import "package:photos/services/memes/meme_move_service.dart";
 import "package:photos/ui/folders/folder_emoji_icon.dart";
 import "package:photos/ui/folders/folder_settings_sheet.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
+import "package:photos/utils/delete_file_util.dart";
 
 /// Local gallery: asks for a new album and moves [files] into it.
 /// Returns true when something was moved.
@@ -40,9 +42,14 @@ Future<bool> moveFilesToAlbum(
 ) async {
   final local = files.where((f) => f.localID != null).toList();
   if (local.isEmpty) return false;
-  final collections = await FilesDB.instance.getDeviceCollections(
-    includeCoverThumbnail: true,
-  );
+  final collections =
+      mergeSameNamedCollections(
+        await FilesDB.instance.getDeviceCollections(
+          includeCoverThumbnail: true,
+        ),
+      )..removeWhere(
+        (c) => c.name.toLowerCase() == kUnsortedFolderName.toLowerCase(),
+      );
   await FolderStyleService.instance.init();
   final pending = await FolderStyleService.instance.pendingFolders({
     for (final c in collections) c.name,
@@ -251,4 +258,148 @@ void showAlbumMoveResult(
             : SnackBarAction(label: strings.undo, onPressed: onUndo),
       ),
     );
+}
+
+enum _DeleteChoice { albumOnly, withPhotos }
+
+/// Deletes a local album. The user chooses: keep the photos (they move to
+/// the hidden `Pictures/Без альбома` folder and stay in the timeline) or
+/// delete them from the phone too. Returns true when the album is gone.
+Future<bool> deleteLocalAlbum(
+  BuildContext context,
+  DeviceCollection collection,
+) async {
+  final strings = context.strings;
+  final styles = FolderStyleService.instance;
+  final lower = collection.name.toLowerCase();
+  final resolved = mergeSameNamedCollections(
+    await FilesDB.instance.getDeviceCollections(),
+  ).where((c) => c.name.toLowerCase() == lower).firstOrNull;
+  final files = resolved == null
+      ? <EnteFile>[]
+      : (await FilesDB.instance.getFilesInDeviceCollection(
+          resolved,
+          Configuration.instance.getUserID(),
+          0,
+          DateTime(2200).microsecondsSinceEpoch,
+        )).files.where((f) => f.localID != null).toList();
+  if (!context.mounted) return false;
+
+  final messenger = ScaffoldMessenger.of(context);
+  if (files.isEmpty) {
+    await styles.forgetFolder(collection.name);
+    messenger.showSnackBar(
+      SnackBar(content: Text(strings.albumDeleted(name: collection.name))),
+    );
+    return true;
+  }
+
+  final choice = await showModalBottomSheet<_DeleteChoice>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (sheetContext) {
+      final colors = sheetContext.componentColors;
+      final danger = Theme.of(sheetContext).colorScheme.error;
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                child: Text(
+                  strings.albumDeleteTitle(name: collection.name),
+                  style: TextStyles.h2.copyWith(color: colors.textBase),
+                ),
+              ),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                leading: const Icon(Icons.folder_off_outlined),
+                title: Text(strings.albumDeleteKeepPhotos),
+                subtitle: Text(strings.albumDeleteKeepPhotosHint),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_DeleteChoice.albumOnly),
+              ),
+              const SizedBox(height: 4),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                iconColor: danger,
+                textColor: danger,
+                leading: const Icon(Icons.delete_outline_rounded),
+                title: Text(strings.albumDeleteWithPhotos(count: files.length)),
+                subtitle: Text(strings.albumDeleteWithPhotosHint),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_DeleteChoice.withPhotos),
+              ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  child: Text(strings.cancel),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+  if (choice == null || !context.mounted) return false;
+
+  if (choice == _DeleteChoice.withPhotos) {
+    final deleted = await deleteFilesOnDeviceOnly(context, files);
+    if (deleted.isEmpty) return false;
+    await styles.forgetFolder(collection.name);
+    messenger.showSnackBar(
+      SnackBar(content: Text(strings.albumDeleted(name: collection.name))),
+    );
+    return true;
+  }
+
+  final mover = MemeMoveService.instance;
+  final result = await mover.moveToFolder(
+    files,
+    "Pictures/$kUnsortedFolderName/",
+  );
+  if (result.moved == 0) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(strings.memesMoveFailed(count: result.failed))),
+    );
+    return false;
+  }
+  final style = await styles.getStyle(collection.name);
+  final wasPinned = styles.isPinned(collection.name);
+  await styles.forgetFolder(collection.name);
+  final batch = result.batch;
+  final text = strings.albumDeleted(name: collection.name);
+  messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      content: Text(
+        result.failed > 0
+            ? "$text. ${strings.memesMoveFailed(count: result.failed)}"
+            : text,
+      ),
+      action: batch == null
+          ? null
+          : SnackBarAction(
+              label: strings.undo,
+              onPressed: () async {
+                await mover.undo(batch.id);
+                await styles.setStyle(collection.name, style);
+                if (wasPinned) await styles.setPinned(collection.name, true);
+              },
+            ),
+    ),
+  );
+  return true;
 }

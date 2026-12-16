@@ -347,6 +347,9 @@ extension DeviceFiles on FilesDB {
   }) async {
     final db = await sqliteAsyncDB;
     final order = (asc ?? false ? 'ASC' : 'DESC');
+    final pathIds = deviceCollection.allIds
+        .map((id) => "'${id.replaceAll("'", "''")}'")
+        .join(",");
     final byLocalDateTime = await ordersRangeByLocalDateTime(
       startTime,
       endTime,
@@ -364,7 +367,7 @@ extension DeviceFiles on FilesDB {
           (${FilesDB.columnOwnerID} IS NULL OR ${FilesDB.columnOwnerID} =
           $ownerID ) AND
           ${FilesDB.columnLocalID} IN
-          (SELECT id FROM device_files where path_id = '${deviceCollection.id}' )
+          (SELECT id FROM device_files where path_id IN ($pathIds) )
           ORDER BY $timeColumn $order , ${FilesDB.columnModificationTime} $order
          ''' +
         (limit != null ? ' limit $limit;' : ';');

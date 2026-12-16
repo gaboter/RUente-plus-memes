@@ -22,6 +22,7 @@ import "package:photos/states/detail_page_state.dart";
 import "package:photos/ui/actions/collection/collection_sharing_actions.dart";
 import "package:photos/ui/actions/file/file_actions.dart";
 import "package:photos/ui/collections/collection_action_sheet.dart";
+import "package:photos/ui/folders/album_actions.dart";
 import "package:photos/ui/viewer/actions/suggest_delete_sheet.dart";
 import "package:photos/ui/viewer/file/file_share_button.dart";
 import "package:photos/utils/delete_file_util.dart";
@@ -165,7 +166,24 @@ class FileBottomBarState extends State<FileBottomBar> {
         ),
       );
 
-      if (widget.file.isUploaded && !isFileHidden) {
+      if (isLocalGalleryMode && widget.file.localID != null) {
+        children.add(
+          Tooltip(
+            message: context.strings.albumMoveTo,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: IconButton(
+                icon: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedAddSquare,
+                  color: Colors.white,
+                  size: 24,
+                ),
+                onPressed: () => moveFilesToAlbum(context, [widget.file]),
+              ),
+            ),
+          ),
+        );
+      } else if (widget.file.isUploaded && !isFileHidden) {
         children.add(
           Tooltip(
             message: context.strings.addToAlbum,

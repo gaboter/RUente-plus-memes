@@ -7,6 +7,7 @@ import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/ui/folders/folder_collect_page.dart";
 import "package:photos/ui/folders/folder_emoji_icon.dart";
 import "package:photos/ui/folders/folder_settings_sheet.dart";
+import "package:photos/ui/folders/magic_collect_button.dart";
 import "package:photos/ui/memes/meme_preview_page.dart";
 
 /// Compact strip at the top of a folder: its icon, what it collects, and
@@ -27,6 +28,26 @@ class FolderSmartHeader extends StatelessWidget {
       valueListenable: FolderStyleService.instance.revision,
       builder: (context, _, _) {
         final style = FolderStyleService.instance.styleOf(folderName);
+        if (!_isMemes && style?.aiEnabled != true) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 4, 4),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _openSettings(context),
+                icon: Icon(
+                  Icons.tune_rounded,
+                  size: 18,
+                  color: colors.textLight,
+                ),
+                label: Text(
+                  strings.folderSettings,
+                  style: TextStyles.mini.copyWith(color: colors.textLight),
+                ),
+              ),
+            ),
+          );
+        }
         final prompt = style?.prompt ?? "";
         final description = _isMemes
             ? strings.memesTitle
@@ -69,10 +90,9 @@ class FolderSmartHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton.tonalIcon(
-                  onPressed: () => _collect(context),
-                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                  label: Text(strings.folderCollect),
+                MagicCollectButton(
+                  label: strings.folderCollect,
+                  onTap: () => _collect(context),
                 ),
                 IconButton(
                   tooltip: strings.folderSettings,

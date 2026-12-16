@@ -129,186 +129,244 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
       );
     }
     final labelStyle = TextStyles.mini.copyWith(color: colors.textLight);
+    final hintStyle = TextStyles.body.copyWith(color: colors.textLighter);
+    final media = MediaQuery.of(context);
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: (media.size.height - media.viewInsets.bottom) * 0.88,
+        ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: _style.hasIcon
-                      ? FolderEmojiIcon.forStyle(_style, size: 64)
-                      : Container(
-                          width: 64,
-                          height: 64,
-                          color: colors.fillLight,
-                          child: Icon(
-                            Icons.image_outlined,
-                            color: colors.textLight,
-                          ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: _style.hasIcon
+                              ? FolderEmojiIcon.forStyle(_style, size: 64)
+                              : Container(
+                                  width: 64,
+                                  height: 64,
+                                  color: colors.fillLight,
+                                  child: Icon(
+                                    Icons.image_outlined,
+                                    color: colors.textLight,
+                                  ),
+                                ),
                         ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _isNew
-                      ? TextField(
-                          controller: _name,
-                          autofocus: true,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: InputDecoration(
-                            labelText: strings.folderName,
-                            hintText: strings.folderNameHint,
-                            errorText: _nameError,
-                          ),
-                          onChanged: (_) {
-                            if (_nameError != null) {
-                              setState(() => _nameError = null);
-                            }
-                          },
-                        )
-                      : Text(
-                          widget.folderName!,
-                          style: TextStyles.h2.copyWith(color: colors.textBase),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: _isNew
+                              ? TextField(
+                                  controller: _name,
+                                  autofocus: true,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  decoration: InputDecoration(
+                                    labelText: strings.folderName,
+                                    hintText: strings.folderNameHint,
+                                    hintStyle: hintStyle,
+                                    errorText: _nameError,
+                                  ),
+                                  onChanged: (_) {
+                                    if (_nameError != null) {
+                                      setState(() => _nameError = null);
+                                    }
+                                  },
+                                )
+                              : Text(
+                                  widget.folderName!,
+                                  style: TextStyles.h2.copyWith(
+                                    color: colors.textBase,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                         ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Text(strings.folderIcon, style: labelStyle),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                if (!_isNew)
-                  _choice(
-                    selected: !_style.hasIcon,
-                    onTap: () => setState(
-                      () => _style = _style.copyWith(clearEmoji: true),
+                      ],
                     ),
-                    child: Icon(
-                      Icons.image_outlined,
-                      size: 22,
-                      color: colors.textBase,
-                    ),
-                  ),
-                for (final emoji in FolderStyleService.suggestedEmojis)
-                  _choice(
-                    selected: _style.emoji == emoji,
-                    onTap: () =>
-                        setState(() => _style = _style.copyWith(emoji: emoji)),
-                    child: Text(emoji, style: const TextStyle(fontSize: 22)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _customEmoji,
-              decoration: InputDecoration(
-                hintText: strings.folderIconCustomHint,
-                isDense: true,
-              ),
-              onChanged: (value) {
-                final text = value.trim();
-                if (text.isEmpty) return;
-                final first = text.characters.first;
-                setState(() => _style = _style.copyWith(emoji: first));
-              },
-            ),
-            const SizedBox(height: 20),
-            Text(strings.folderColor, style: labelStyle),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final color in FolderStyleService.palette)
-                  GestureDetector(
-                    onTap: () =>
-                        setState(() => _style = _style.copyWith(color: color)),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: Color(color),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _style.color == color
-                              ? colors.textBase
-                              : Colors.transparent,
-                          width: 3,
-                        ),
+                    const SizedBox(height: 20),
+                    Text(strings.folderIcon, style: labelStyle),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 96,
+                      child: GridView(
+                        scrollDirection: Axis.horizontal,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 4,
+                              crossAxisSpacing: 4,
+                            ),
+                        children: [
+                          if (!_isNew)
+                            _choice(
+                              selected: !_style.hasIcon,
+                              onTap: () => setState(
+                                () =>
+                                    _style = _style.copyWith(clearEmoji: true),
+                              ),
+                              child: Icon(
+                                Icons.image_outlined,
+                                size: 22,
+                                color: colors.textBase,
+                              ),
+                            ),
+                          for (final emoji
+                              in FolderStyleService.suggestedEmojis)
+                            _choice(
+                              selected: _style.emoji == emoji,
+                              onTap: () => setState(
+                                () => _style = _style.copyWith(emoji: emoji),
+                              ),
+                              child: Text(
+                                emoji,
+                                style: const TextStyle(fontSize: 22),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  ),
-              ],
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _customEmoji,
+                      decoration: InputDecoration(
+                        hintText: strings.folderIconCustomHint,
+                        hintStyle: hintStyle,
+                        isDense: true,
+                      ),
+                      onChanged: (value) {
+                        final text = value.trim();
+                        if (text.isEmpty) return;
+                        final first = text.characters.first;
+                        setState(() => _style = _style.copyWith(emoji: first));
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    Text(strings.folderColor, style: labelStyle),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (final color in FolderStyleService.palette)
+                          GestureDetector(
+                            onTap: () => setState(
+                              () => _style = _style.copyWith(color: color),
+                            ),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: Color(color),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: _style.color == color
+                                      ? colors.textBase
+                                      : Colors.transparent,
+                                  width: 3,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (!_isMemes) ...[
+                      const SizedBox(height: 12),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.auto_awesome_rounded),
+                        title: Text(strings.folderAiCollector),
+                        subtitle: Text(
+                          strings.folderAiCollectorHint,
+                          style: labelStyle,
+                        ),
+                        value: _style.aiEnabled,
+                        onChanged: (v) => setState(
+                          () => _style = _style.copyWith(aiEnabled: v),
+                        ),
+                      ),
+                    ],
+                    if (!_isMemes && _style.aiEnabled) ...[
+                      const SizedBox(height: 12),
+                      Text(strings.folderPrompt, style: labelStyle),
+                      const SizedBox(height: 4),
+                      TextField(
+                        controller: _prompt,
+                        minLines: 2,
+                        maxLines: 4,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          hintText: strings.folderPromptHint,
+                          hintStyle: hintStyle,
+                          hintMaxLines: 4,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        "${strings.memesSensitivity}: ${_threshold.toStringAsFixed(2)}",
+                        style: labelStyle,
+                      ),
+                      Slider(
+                        value: _threshold,
+                        min: 0.3,
+                        max: 0.9,
+                        divisions: 12,
+                        label: _threshold.toStringAsFixed(2),
+                        onChanged: (v) => setState(() => _threshold = v),
+                      ),
+                      Text(strings.memesSensitivityHint, style: labelStyle),
+                      if (_labels > 0)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: () async {
+                              await FolderClassifierService.instance
+                                  .resetTraining(widget.folderName!);
+                              if (mounted) setState(() => _labels = 0);
+                            },
+                            child: Text(
+                              "${strings.memesResetTraining} ($_labels)",
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(strings.folderAutoCollect),
+                        subtitle: Text(
+                          strings.folderAutoCollectHint,
+                          style: labelStyle,
+                        ),
+                        value: _style.autoCollect,
+                        onChanged: (v) => setState(
+                          () => _style = _style.copyWith(autoCollect: v),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-            if (!_isMemes) ...[
-              const SizedBox(height: 20),
-              Text(strings.folderPrompt, style: labelStyle),
-              const SizedBox(height: 4),
-              TextField(
-                controller: _prompt,
-                minLines: 2,
-                maxLines: 4,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: strings.folderPromptHint,
-                  hintMaxLines: 4,
-                  border: const OutlineInputBorder(),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ButtonComponent(
+                  label: _isNew ? strings.create : strings.save,
+                  shouldSurfaceExecutionStates: false,
+                  onTap: _save,
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(
-                "${strings.memesSensitivity}: ${_threshold.toStringAsFixed(2)}",
-                style: labelStyle,
-              ),
-              Slider(
-                value: _threshold,
-                min: 0.3,
-                max: 0.9,
-                divisions: 12,
-                label: _threshold.toStringAsFixed(2),
-                onChanged: (v) => setState(() => _threshold = v),
-              ),
-              Text(strings.memesSensitivityHint, style: labelStyle),
-              if (_labels > 0)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () async {
-                      await FolderClassifierService.instance.resetTraining(
-                        widget.folderName!,
-                      );
-                      if (mounted) setState(() => _labels = 0);
-                    },
-                    child: Text("${strings.memesResetTraining} ($_labels)"),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(strings.folderAutoCollect),
-                subtitle: Text(
-                  strings.folderAutoCollectHint,
-                  style: labelStyle,
-                ),
-                value: _style.autoCollect,
-                onChanged: (v) =>
-                    setState(() => _style = _style.copyWith(autoCollect: v)),
-              ),
-            ],
-            const SizedBox(height: 16),
-            ButtonComponent(
-              label: _isNew ? strings.create : strings.save,
-              shouldSurfaceExecutionStates: false,
-              onTap: _save,
             ),
           ],
         ),

@@ -18,11 +18,15 @@ class FolderStyle {
   /// Look for matching photos after each indexing pass.
   final bool autoCollect;
 
+  /// The AI collector is on: the album shows "Collect" and may auto-collect.
+  final bool aiEnabled;
+
   const FolderStyle({
     this.emoji,
     this.color,
     this.prompt = "",
     this.autoCollect = false,
+    this.aiEnabled = false,
   });
 
   bool get hasIcon => emoji != null && emoji!.isNotEmpty;
@@ -34,12 +38,14 @@ class FolderStyle {
     int? color,
     String? prompt,
     bool? autoCollect,
+    bool? aiEnabled,
     bool clearEmoji = false,
   }) => FolderStyle(
     emoji: clearEmoji ? null : (emoji ?? this.emoji),
     color: color ?? this.color,
     prompt: prompt ?? this.prompt,
     autoCollect: autoCollect ?? this.autoCollect,
+    aiEnabled: aiEnabled ?? this.aiEnabled,
   );
 
   Map<String, dynamic> toJson() => {
@@ -47,6 +53,7 @@ class FolderStyle {
     if (color != null) "c": color,
     if (prompt.isNotEmpty) "p": prompt,
     if (autoCollect) "a": true,
+    "ai": aiEnabled,
   };
 
   static FolderStyle fromJson(Map<String, dynamic> json) => FolderStyle(
@@ -54,6 +61,10 @@ class FolderStyle {
     color: json["c"] as int?,
     prompt: json["p"] as String? ?? "",
     autoCollect: json["a"] as bool? ?? false,
+    // Styles saved before the switch existed: on if a prompt was written.
+    aiEnabled:
+        json["ai"] as bool? ??
+        ((json["p"] as String? ?? "").isNotEmpty || (json["a"] == true)),
   );
 }
 

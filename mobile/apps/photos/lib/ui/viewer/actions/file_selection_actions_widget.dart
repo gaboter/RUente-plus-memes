@@ -40,6 +40,7 @@ import 'package:photos/ui/components/action_sheet_widget.dart';
 import "package:photos/ui/components/bottom_action_bar/selection_action_sheet.dart";
 import 'package:photos/ui/components/buttons/button_widget.dart';
 import 'package:photos/ui/components/models/button_type.dart';
+import "package:photos/ui/folders/album_actions.dart";
 import 'package:photos/ui/notification/toast.dart';
 import "package:photos/ui/tools/collage/collage_creator_page.dart";
 import "package:photos/ui/viewer/actions/suggest_delete_sheet.dart";
@@ -457,6 +458,23 @@ class _FileSelectionActionsWidgetState
         );
       }
 
+      if (isLocalGalleryMode) {
+        items.add(
+          SelectionSheetAction(
+            hugeIcon: HugeIcons.strokeRoundedFolderAdd,
+            labelText: context.strings.createAlbum,
+            onTap: _onCreateLocalAlbumClicked,
+          ),
+        );
+        items.add(
+          SelectionSheetAction(
+            hugeIcon: HugeIcons.strokeRoundedAddSquare,
+            labelText: context.strings.albumMoveTo,
+            onTap: _onMoveToLocalAlbumClicked,
+          ),
+        );
+      }
+
       if (widget.type.showHideOption()) {
         items.add(
           SelectionSheetAction(
@@ -542,7 +560,6 @@ class _FileSelectionActionsWidgetState
           ),
         );
       }
-
 
       items.add(
         SelectionSheetAction(
@@ -863,6 +880,24 @@ class _FileSelectionActionsWidgetState
       selectedFiles: widget.selectedFiles,
       actionType: CollectionActionType.unHide,
     );
+  }
+
+  /// Local gallery: creates an album (`Pictures/<name>`) from the selection.
+  Future<void> _onCreateLocalAlbumClicked() async {
+    final moved = await createAlbumWithFiles(
+      context,
+      widget.selectedFiles.files.toList(),
+    );
+    if (moved) widget.selectedFiles.clearAll();
+  }
+
+  /// Local gallery: moves the selection into an existing album.
+  Future<void> _onMoveToLocalAlbumClicked() async {
+    final moved = await moveFilesToAlbum(
+      context,
+      widget.selectedFiles.files.toList(),
+    );
+    if (moved) widget.selectedFiles.clearAll();
   }
 
   Future<void> _onCreateCollageClicked() async {

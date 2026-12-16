@@ -196,7 +196,7 @@ class FolderClassifierService {
     final prefs = await _prefs;
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final entry in styles.entries) {
-      if (!entry.value.autoCollect) continue;
+      if (!entry.value.aiEnabled || !entry.value.autoCollect) continue;
       final folder = entry.key;
       final last = prefs.getInt(_k(folder, "last_auto")) ?? 0;
       if (now - last < const Duration(hours: 6).inMilliseconds) continue;

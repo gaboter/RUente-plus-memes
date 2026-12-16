@@ -88,7 +88,8 @@ class AppUpdateService {
       if (release["draft"] == true || release["prerelease"] == true) continue;
       if (!tag.startsWith(_tagPrefix)) continue;
       final version = tag.substring(_tagPrefix.length);
-      if (newestVersion == null || compareVersions(version, newestVersion) > 0) {
+      if (newestVersion == null ||
+          compareVersions(version, newestVersion) > 0) {
         newest = release;
         newestVersion = version;
       }

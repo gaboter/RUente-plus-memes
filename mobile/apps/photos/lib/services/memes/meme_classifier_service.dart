@@ -133,7 +133,8 @@ class MemeClassifierService {
     scores.forEach((intId, score) {
       if (score < minScore) return;
       final localId = localIds[intId];
-      if (localId == null || labels[localId] == false) return;
+      // Already answered (moved in, or unticked before): never offer again.
+      if (localId == null || labels.containsKey(localId)) return;
       if (inMemes.contains(localId)) return;
       final file = localIdToFile[localId];
       if (file == null || file.fileType != FileType.image) return;

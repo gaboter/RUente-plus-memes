@@ -153,7 +153,8 @@ class FolderClassifierService {
     final candidates = <FolderCandidate>[];
     scores.forEach((intId, score) {
       final localId = localIds[intId];
-      if (localId == null || labels[localId] == false) return;
+      // Already answered (moved in, or unticked before): never offer again.
+      if (localId == null || labels.containsKey(localId)) return;
       if (signals.members.contains(localId)) return;
       final file = byLocalId[localId];
       if (file == null) return;

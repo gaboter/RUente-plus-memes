@@ -1,6 +1,7 @@
 import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
+import "package:photos/services/folders/folder_classifier_service.dart";
 import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/ui/folders/folder_emoji_icon.dart";
@@ -47,6 +48,8 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
   );
   bool _loaded = false;
   String? _nameError;
+  double _threshold = FolderClassifierService.defaultThreshold;
+  int _labels = 0;
 
   bool get _isNew => widget.folderName == null;
 
@@ -59,8 +62,17 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
     if (_isNew) {
       _loaded = true;
     } else {
-      FolderStyleService.instance.getStyle(widget.folderName!).then((style) {
+      final name = widget.folderName!;
+      final classifier = FolderClassifierService.instance;
+      Future.wait([
+        FolderStyleService.instance.getStyle(name),
+        classifier.getThreshold(name),
+        classifier.labelCount(name),
+      ]).then((values) {
         if (!mounted) return;
+        final style = values[0] as FolderStyle;
+        _threshold = values[1] as double;
+        _labels = values[2] as int;
         setState(() {
           _style = style.color == null
               ? style.copyWith(color: FolderStyleService.palette.first)
@@ -94,9 +106,14 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
         return;
       }
       await service.addPendingFolder(name, style);
+      await FolderClassifierService.instance.setThreshold(name, _threshold);
       if (mounted) Navigator.of(context).pop(name);
     } else {
       await service.setStyle(widget.folderName!, style);
+      await FolderClassifierService.instance.setThreshold(
+        widget.folderName!,
+        _threshold,
+      );
       if (mounted) Navigator.of(context).pop(widget.folderName);
     }
   }
@@ -247,6 +264,33 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
                   border: const OutlineInputBorder(),
                 ),
               ),
+              const SizedBox(height: 16),
+              Text(
+                "${strings.memesSensitivity}: ${_threshold.toStringAsFixed(2)}",
+                style: labelStyle,
+              ),
+              Slider(
+                value: _threshold,
+                min: 0.3,
+                max: 0.9,
+                divisions: 12,
+                label: _threshold.toStringAsFixed(2),
+                onChanged: (v) => setState(() => _threshold = v),
+              ),
+              Text(strings.memesSensitivityHint, style: labelStyle),
+              if (_labels > 0)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () async {
+                      await FolderClassifierService.instance.resetTraining(
+                        widget.folderName!,
+                      );
+                      if (mounted) setState(() => _labels = 0);
+                    },
+                    child: Text("${strings.memesResetTraining} ($_labels)"),
+                  ),
+                ),
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

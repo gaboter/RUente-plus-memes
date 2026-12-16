@@ -117,7 +117,6 @@
             android:taskAffinity=""
             android:theme="@style/MemeActionTheme" />
         <receiver android:name=".memes.MemeAnswerReceiver" android:exported="false" />
-        <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
         <provider
             android:name=".update.UpdateFileProvider"
             android:authorities="${applicationId}.updates"
@@ -176,7 +175,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Self-update from GitHub releases (Settings > About). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.MANAGE_MEDIA" />
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />

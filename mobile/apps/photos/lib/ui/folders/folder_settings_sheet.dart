@@ -49,6 +49,7 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
   bool _loaded = false;
   String? _nameError;
   double _threshold = FolderClassifierService.defaultThreshold;
+  bool _pinned = false;
   int _labels = 0;
 
   bool get _isNew => widget.folderName == null;
@@ -72,6 +73,7 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
         if (!mounted) return;
         final style = values[0] as FolderStyle;
         _threshold = values[1] as double;
+        _pinned = FolderStyleService.instance.isPinned(name);
         _labels = values[2] as int;
         setState(() {
           _style = style.color == null
@@ -107,6 +109,7 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
       }
       await service.addPendingFolder(name, style);
       await FolderClassifierService.instance.setThreshold(name, _threshold);
+      await service.setPinned(name, _pinned);
       if (mounted) Navigator.of(context).pop(name);
     } else {
       await service.setStyle(widget.folderName!, style);
@@ -114,6 +117,7 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
         widget.folderName!,
         _threshold,
       );
+      await service.setPinned(widget.folderName!, _pinned);
       if (mounted) Navigator.of(context).pop(widget.folderName);
     }
   }
@@ -279,8 +283,16 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
                           ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: const Icon(Icons.push_pin_outlined),
+                      title: Text(strings.albumPin),
+                      subtitle: Text(strings.albumPinHint, style: labelStyle),
+                      value: _pinned,
+                      onChanged: (v) => setState(() => _pinned = v),
+                    ),
                     if (!_isMemes) ...[
-                      const SizedBox(height: 12),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         secondary: const Icon(Icons.auto_awesome_rounded),

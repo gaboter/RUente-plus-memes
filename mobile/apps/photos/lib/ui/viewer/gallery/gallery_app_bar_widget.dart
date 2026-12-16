@@ -37,6 +37,7 @@ import "package:photos/ui/common/web_page.dart";
 import 'package:photos/ui/components/action_sheet_widget.dart';
 import 'package:photos/ui/components/buttons/button_widget.dart';
 import 'package:photos/ui/components/models/button_type.dart';
+import "package:photos/ui/folders/folder_settings_sheet.dart";
 import 'package:photos/ui/notification/toast.dart';
 import 'package:photos/ui/tools/free_space_page.dart';
 import "package:photos/ui/viewer/album_slideshow/album_slideshow.dart";
@@ -639,11 +640,25 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
             tooltip: strings.more,
             icon: const HugeIcon(icon: HugeIcons.strokeRoundedMoreVertical),
             optionsBuilder: () => [
+              if (isLocalGalleryMode)
+                _menuOption(
+                  AlbumPopupAction.editDetails,
+                  strings.folderSettings,
+                  const HugeIcon(
+                    icon: HugeIcons.strokeRoundedSettings02,
+                    size: IconSizes.small,
+                  ),
+                ),
               _slideshowMenuOption(strings),
             ],
             onSelected: (AlbumPopupAction value) async {
               if (value == AlbumPopupAction.albumSlideshow) {
                 await _startAlbumSlideshow();
+              } else if (value == AlbumPopupAction.editDetails) {
+                await showFolderSettingsSheet(
+                  context,
+                  folderName: widget.deviceCollection!.name,
+                );
               }
             },
           ),
@@ -672,7 +687,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
         ),
       );
     }
-
 
     final bool isArchived = widget.collection?.isArchived() ?? false;
     final bool isHidden = widget.collection?.isHidden() ?? false;

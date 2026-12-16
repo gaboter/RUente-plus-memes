@@ -8,7 +8,6 @@ import "package:photos/service_locator.dart";
 import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/ui/components/collection_share_badge.dart";
 import "package:photos/ui/folders/folder_emoji_icon.dart";
-import "package:photos/ui/folders/folder_settings_sheet.dart";
 import 'package:photos/ui/viewer/file/thumbnail_widget.dart';
 import 'package:photos/ui/viewer/gallery/device/device_folder_page.dart';
 
@@ -83,6 +82,25 @@ class DeviceFolderRowItem extends StatelessWidget {
                               );
                             },
                           ),
+                          if (FolderStyleService.instance.isPinned(
+                            deviceCollection.name,
+                          ))
+                            Positioned(
+                              top: _overlayPadding,
+                              left: _overlayPadding,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.45),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.push_pin_rounded,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
                           if (!isBackedUp && !isLocalGalleryMode)
                             const Positioned(
                               right: _overlayPadding,
@@ -130,8 +148,6 @@ class DeviceFolderRowItem extends StatelessWidget {
           useFadeTransition: true,
         );
       },
-      onLongPress: () =>
-          showFolderSettingsSheet(context, folderName: deviceCollection.name),
     );
   }
 }

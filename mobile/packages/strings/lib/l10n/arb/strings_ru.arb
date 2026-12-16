@@ -5421,5 +5421,12 @@
   "folderNoPrompt": "Пока ничего не описано",
   "folderAiCollector": "AI-сборщик",
   "folderAiCollectorHint": "Подбирает в альбом фото по описанию и по тому, что уже лежит внутри. В альбоме появится кнопка «Собрать».",
-  "albumMoveTo": "Переместить в альбом"
+  "albumMoveTo": "Переместить в альбом",
+  "albumAddedOne": "Фото добавлено в «{name}»",
+  "albumAddedMany": "Добавлено в «{name}»: {count}",
+  "albumAlreadyOne": "Это фото уже в альбоме «{name}»",
+  "albumAlreadyMany": "Все эти фото уже в альбоме «{name}»",
+  "albumAddedPartly": "Добавлено в «{name}»: {moved}. Уже были там: {already}",
+  "albumPin": "Закрепить альбом",
+  "albumPinHint": "Закреплённые альбомы идут первыми. Чтобы поменять их порядок, зажмите закреплённый альбом и перетащите."
 }

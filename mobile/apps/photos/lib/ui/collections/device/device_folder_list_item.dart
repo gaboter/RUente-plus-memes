@@ -8,7 +8,6 @@ import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/ui/components/collection_share_badge.dart";
 import "package:photos/ui/components/thumbnail_list_item.dart";
 import "package:photos/ui/folders/folder_emoji_icon.dart";
-import "package:photos/ui/folders/folder_settings_sheet.dart";
 import 'package:photos/ui/viewer/file/thumbnail_widget.dart';
 import 'package:photos/ui/viewer/gallery/device/device_folder_page.dart';
 
@@ -31,8 +30,6 @@ class DeviceFolderListItem extends StatelessWidget {
           useFadeTransition: true,
         );
       },
-      onLongPress: () =>
-          showFolderSettingsSheet(context, folderName: deviceCollection.name),
       leading: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -70,6 +67,12 @@ class DeviceFolderListItem extends StatelessWidget {
               ),
             ),
           ),
+          if (FolderStyleService.instance.isPinned(deviceCollection.name))
+            const Positioned(
+              left: -4,
+              top: -4,
+              child: Icon(Icons.push_pin_rounded, size: 16),
+            ),
           if (!isBackedUp && !isLocalGalleryMode)
             const Positioned(
               right: -4,

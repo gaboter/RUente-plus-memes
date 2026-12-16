@@ -6,6 +6,7 @@ import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:ente_strings/ente_strings.dart";
 import 'package:ente_ui/components/loading_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:photos/core/configuration.dart';
 import 'package:photos/core/event_bus.dart';
@@ -213,6 +214,7 @@ class _DeviceFolderVerticalGridViewBodyState
             widget.sortKey,
             widget.sortDirection,
           );
+          deviceCollections = _pinnedFirst(deviceCollections);
 
           if (deviceCollections.isEmpty) {
             if (widget.emptyStateSliver != null) {
@@ -302,10 +304,17 @@ class _DeviceFolderVerticalGridViewBodyState
             index--;
           }
           final deviceCollection = deviceCollections[index];
-          return DeviceFolderRowItem(
+          final tile = DeviceFolderRowItem(
             deviceCollection,
             sideOfThumbnail: sideOfThumbnail,
           );
+          return _isReorderable(deviceCollection)
+              ? _PinnedReorderable(
+                  name: deviceCollection.name,
+                  width: sideOfThumbnail,
+                  child: tile,
+                )
+              : tile;
         }, childCount: deviceCollections.length + (_showNewFolderTile ? 1 : 0)),
       ),
     );
@@ -336,13 +345,42 @@ class _DeviceFolderVerticalGridViewBodyState
           }
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: listItemSpacing / 2),
-            child: DeviceFolderListItem(deviceCollections[index]),
+            child: _isReorderable(deviceCollections[index])
+                ? _PinnedReorderable(
+                    name: deviceCollections[index].name,
+                    width: MediaQuery.sizeOf(context).width - 16,
+                    child: DeviceFolderListItem(deviceCollections[index]),
+                  )
+                : DeviceFolderListItem(deviceCollections[index]),
           );
         },
         itemCount: deviceCollections.length + (_showNewFolderTile ? 1 : 0),
       ),
     );
   }
+
+  /// Pinned albums first, in the user's order; the rest keep the sort.
+  List<DeviceCollection> _pinnedFirst(List<DeviceCollection> collections) {
+    final order = FolderStyleService.instance.pinnedKeys;
+    if (order.isEmpty) return collections;
+    final pinned = <DeviceCollection>[];
+    final rest = <DeviceCollection>[];
+    for (final c in collections) {
+      (order.contains(c.name.toLowerCase()) ? pinned : rest).add(c);
+    }
+    pinned.sort(
+      (a, b) => order
+          .indexOf(a.name.toLowerCase())
+          .compareTo(order.indexOf(b.name.toLowerCase())),
+    );
+    return [...pinned, ...rest];
+  }
+
+  bool _isReorderable(DeviceCollection c) =>
+      isLocalGalleryMode &&
+      widget.searchQuery.isEmpty &&
+      FolderStyleService.instance.pinnedKeys.length > 1 &&
+      FolderStyleService.instance.isPinned(c.name);
 
   bool get _showNewFolderTile =>
       isLocalGalleryMode && widget.searchQuery.isEmpty;
@@ -446,6 +484,54 @@ class _NewFolderListItem extends StatelessWidget {
         context.strings.folderNew,
         style: TextStyles.body.copyWith(color: colors.textBase),
       ),
+    );
+  }
+}
+
+/// Long-press and drag a pinned album onto another pinned album to swap
+/// their places.
+class _PinnedReorderable extends StatelessWidget {
+  final String name;
+  final double width;
+  final Widget child;
+
+  const _PinnedReorderable({
+    required this.name,
+    required this.width,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (details) => details.data != name,
+      onAcceptWithDetails: (details) {
+        HapticFeedback.selectionClick();
+        FolderStyleService.instance.movePinned(details.data, name);
+      },
+      builder: (context, candidates, _) {
+        final hovered = candidates.isNotEmpty;
+        return LongPressDraggable<String>(
+          data: name,
+          onDragStarted: HapticFeedback.mediumImpact,
+          feedback: Material(
+            type: MaterialType.transparency,
+            child: Transform.scale(
+              scale: 1.06,
+              child: Opacity(
+                opacity: 0.9,
+                child: SizedBox(width: width, child: child),
+              ),
+            ),
+          ),
+          childWhenDragging: Opacity(opacity: 0.3, child: child),
+          child: AnimatedScale(
+            scale: hovered ? 0.9 : 1,
+            duration: const Duration(milliseconds: 150),
+            child: child,
+          ),
+        );
+      },
     );
   }
 }

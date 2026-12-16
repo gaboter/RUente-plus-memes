@@ -6,6 +6,7 @@ import "package:photos/services/folders/clip_scoring.dart";
 import "package:photos/services/folders/folder_classifier_service.dart";
 import "package:photos/services/machine_learning/ml_exceptions.dart";
 import "package:photos/services/memes/meme_move_service.dart";
+import "package:photos/ui/folders/album_actions.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
 
 /// Shows photos that look like they belong in [folderName] with checkboxes;
@@ -79,31 +80,21 @@ class _FolderCollectPageState extends State<FolderCollectPage> {
       );
       final result = await mover.moveToFolder(selected, target);
       final batch = result.batch;
-      final moved = strings.folderMoved(
+      showAlbumMoveResult(
+        messenger,
+        strings,
         name: widget.folderName,
-        count: result.moved,
-      );
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            result.failed > 0
-                ? "$moved. ${strings.memesMoveFailed(count: result.failed)}"
-                : moved,
-          ),
-          action: batch == null
-              ? null
-              : SnackBarAction(
-                  label: strings.undo,
-                  onPressed: () async {
-                    final restored = await mover.undo(batch.id);
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(strings.memesUndone(count: restored)),
-                      ),
-                    );
-                  },
-                ),
-        ),
+        moved: result.moved,
+        alreadyThere: 0,
+        failed: result.failed,
+        onUndo: batch == null
+            ? null
+            : () async {
+                final restored = await mover.undo(batch.id);
+                messenger.showSnackBar(
+                  SnackBar(content: Text(strings.memesUndone(count: restored))),
+                );
+              },
       );
       if (mounted) Navigator.of(context).pop(result.moved);
     } catch (e, s) {

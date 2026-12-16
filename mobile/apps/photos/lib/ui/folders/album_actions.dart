@@ -91,22 +91,14 @@ Future<bool> _moveInto(
       await FolderClassifierService.instance.recordFeedback(name, yes: toMove);
     }
   }
-  final moved = strings.folderMoved(name: name, count: result.moved);
-  final batch = result.batch;
-  messenger.showSnackBar(
-    SnackBar(
-      content: Text(
-        result.failed > 0
-            ? "$moved. ${strings.memesMoveFailed(count: result.failed)}"
-            : moved,
-      ),
-      action: batch == null
-          ? null
-          : SnackBarAction(
-              label: strings.undo,
-              onPressed: () => mover.undo(batch.id),
-            ),
-    ),
+  showAlbumMoveResult(
+    messenger,
+    strings,
+    name: name,
+    moved: result.moved,
+    alreadyThere: files.length - toMove.length,
+    failed: result.failed,
+    onUndo: result.batch == null ? null : () => mover.undo(result.batch!.id),
   );
   return result.moved > 0;
 }
@@ -201,4 +193,62 @@ class _AlbumPickerSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One clear message after moving photos into an album: added (one or
+/// many), already there, partly both, plus how many failed.
+void showAlbumMoveResult(
+  ScaffoldMessengerState messenger,
+  StringsLocalizations strings, {
+  required String name,
+  required int moved,
+  required int alreadyThere,
+  int failed = 0,
+  VoidCallback? onUndo,
+}) {
+  final String text;
+  final IconData icon;
+  if (moved > 0 && alreadyThere > 0) {
+    text = strings.albumAddedPartly(
+      name: name,
+      moved: moved,
+      already: alreadyThere,
+    );
+    icon = Icons.check_circle_rounded;
+  } else if (moved > 1) {
+    text = strings.albumAddedMany(name: name, count: moved);
+    icon = Icons.check_circle_rounded;
+  } else if (moved == 1) {
+    text = strings.albumAddedOne(name: name);
+    icon = Icons.check_circle_rounded;
+  } else if (alreadyThere > 1) {
+    text = strings.albumAlreadyMany(name: name);
+    icon = Icons.info_rounded;
+  } else if (alreadyThere == 1) {
+    text = strings.albumAlreadyOne(name: name);
+    icon = Icons.info_rounded;
+  } else {
+    text = strings.memesMoveFailed(count: failed);
+    icon = Icons.error_rounded;
+  }
+  final full = failed > 0 && (moved > 0 || alreadyThere > 0)
+      ? "$text. ${strings.memesMoveFailed(count: failed)}"
+      : text;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            Icon(icon, color: Colors.white, size: 20),
+            const SizedBox(width: 12),
+            Expanded(child: Text(full)),
+          ],
+        ),
+        action: onUndo == null
+            ? null
+            : SnackBarAction(label: strings.undo, onPressed: onUndo),
+      ),
+    );
 }

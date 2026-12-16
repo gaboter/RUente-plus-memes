@@ -5577,5 +5577,17 @@
   "folderNoPrompt": "Nothing described yet",
   "folderAiCollector": "AI collector",
   "folderAiCollectorHint": "Finds photos for this album from a description and from what is already inside. Adds a Collect button to the album.",
-  "albumMoveTo": "Move to album"
+  "albumMoveTo": "Move to album",
+  "albumAddedOne": "Photo added to {name}",
+  "@albumAddedOne": {"placeholders": {"name": {"type": "String"}}},
+  "albumAddedMany": "Added to {name}: {count}",
+  "@albumAddedMany": {"placeholders": {"name": {"type": "String"}, "count": {"type": "int"}}},
+  "albumAlreadyOne": "This photo is already in {name}",
+  "@albumAlreadyOne": {"placeholders": {"name": {"type": "String"}}},
+  "albumAlreadyMany": "All of these are already in {name}",
+  "@albumAlreadyMany": {"placeholders": {"name": {"type": "String"}}},
+  "albumAddedPartly": "Added to {name}: {moved}. Already there: {already}",
+  "@albumAddedPartly": {"placeholders": {"name": {"type": "String"}, "moved": {"type": "int"}, "already": {"type": "int"}}},
+  "albumPin": "Pin album",
+  "albumPinHint": "Pinned albums come first. Press and hold a pinned album, then drag it to change the order."
 }

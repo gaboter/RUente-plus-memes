@@ -78,6 +78,7 @@ class FolderStyleService {
 
   static const _kStyles = "folders.styles";
   static const _kPending = "folders.pending";
+  static const _kPinned = "folders.pinned";
 
   /// Soft tints that read well with an emoji on top, light and dark theme.
   static const palette = <int>[
@@ -143,6 +144,7 @@ class FolderStyleService {
 
   Map<String, FolderStyle>? _styles;
   List<String>? _pending;
+  List<String> _pinned = [];
 
   static String _key(String name) => name.trim().toLowerCase();
 
@@ -157,6 +159,30 @@ class FolderStyleService {
                 MapEntry(k, FolderStyle.fromJson(v as Map<String, dynamic>)),
           );
     _pending = prefs.getStringList(_kPending) ?? [];
+    _pinned = prefs.getStringList(_kPinned) ?? [];
+  }
+
+  /// Pinned albums (lower-case names), in the user's order.
+  List<String> get pinnedKeys => List.unmodifiable(_pinned);
+
+  bool isPinned(String folderName) => _pinned.contains(_key(folderName));
+
+  Future<void> setPinned(String folderName, bool pinned) async {
+    await _load();
+    final key = _key(folderName);
+    _pinned.remove(key);
+    if (pinned) _pinned.add(key);
+    await _save();
+  }
+
+  /// Puts pinned album [dragged] where pinned album [target] is.
+  Future<void> movePinned(String dragged, String target) async {
+    await _load();
+    final from = _pinned.indexOf(_key(dragged));
+    final to = _pinned.indexOf(_key(target));
+    if (from < 0 || to < 0 || from == to) return;
+    _pinned.insert(to, _pinned.removeAt(from));
+    await _save();
   }
 
   /// Loads the stored styles; call once before using [styleOf].
@@ -212,6 +238,7 @@ class FolderStyleService {
       jsonEncode(_styles!.map((k, v) => MapEntry(k, v.toJson()))),
     );
     await prefs.setStringList(_kPending, _pending!);
+    await prefs.setStringList(_kPinned, _pinned);
     if (notify) revision.value++;
   }
 }

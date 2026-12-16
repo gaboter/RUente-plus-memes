@@ -50,8 +50,9 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
           if (mounted) setState(() => _progress = p);
         },
       );
-      // The app is replaced and restarted by Android on success.
-      if (mounted) setState(() => _progress = null);
+      // Android either replaces the app right away or shows its own
+      // "Update this app?" screen; this dialog is no longer needed.
+      if (mounted) Navigator.of(context).pop();
     } catch (e, s) {
       _logger.warning("Update failed", e, s);
       if (mounted) {

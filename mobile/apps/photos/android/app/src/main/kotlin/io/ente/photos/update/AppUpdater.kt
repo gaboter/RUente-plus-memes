@@ -12,6 +12,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
 import io.ente.photos.MainActivity
 import io.ente.photos.R
@@ -25,6 +26,11 @@ import java.util.concurrent.Executors
  * Installs a downloaded Gallery Mem APK over the running app with
  * PackageInstaller. On Android 12+ an app may update itself without a
  * confirmation dialog; older versions show the system install prompt.
+ *
+ * Some firmwares (MIUI/HyperOS) reject a session install by an app that is
+ * not a whitelisted store with "Permission denied". Then the APK is handed
+ * to the system installer screen, which asks the user to confirm the update,
+ * and later updates go there directly.
  */
 class AppUpdater(private val activity: FragmentActivity, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler {
@@ -74,6 +80,10 @@ class AppUpdater(private val activity: FragmentActivity, messenger: BinaryMessen
     private fun canInstall(): Boolean = activity.packageManager.canRequestPackageInstalls()
 
     private fun install(apk: File) {
+        if (sessionBlocked(activity)) {
+            openSystemInstaller(activity, apk)
+            return
+        }
         val installer = activity.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             .apply {
@@ -94,7 +104,8 @@ class AppUpdater(private val activity: FragmentActivity, messenger: BinaryMessen
             val statusIntent = PendingIntent.getBroadcast(
                 activity,
                 sessionId,
-                Intent(activity, InstallResultReceiver::class.java),
+                Intent(activity, InstallResultReceiver::class.java)
+                    .putExtra(EXTRA_APK_PATH, apk.absolutePath),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
             )
             session.commit(statusIntent.intentSender)
@@ -103,8 +114,34 @@ class AppUpdater(private val activity: FragmentActivity, messenger: BinaryMessen
 
     companion object {
         const val CHANNEL = "gallerymem/updater"
+        const val EXTRA_APK_PATH = "gallerymem.apk_path"
+        private const val PREFS = "gallerymem_updater"
+        private const val KEY_SESSION_BLOCKED = "session_blocked"
+
+        fun sessionBlocked(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_SESSION_BLOCKED, false)
+
+        fun markSessionBlocked(context: Context) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_SESSION_BLOCKED, true).apply()
+        }
+
+        /** Opens the system "Update this app?" screen for [apk]. */
+        fun openSystemInstaller(context: Context, apk: File) {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
+            @Suppress("DEPRECATION")
+            val intent = Intent(Intent.ACTION_INSTALL_PACKAGE)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+            context.startActivity(intent)
+        }
     }
 }
+
+/** Serves downloaded update APKs from the cache to the system installer. */
+class UpdateFileProvider : FileProvider()
 
 /** Receives the PackageInstaller status; shows the system prompt if needed. */
 class InstallResultReceiver : BroadcastReceiver() {
@@ -121,12 +158,25 @@ class InstallResultReceiver : BroadcastReceiver() {
                 if (confirm != null) context.startActivity(confirm)
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // MY_PACKAGE_REPLACED notifies.
-            else -> UpdateNotifier.show(
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Unit // Declined by the user.
+            else -> if (!fallBackToSystemInstaller(context, intent)) UpdateNotifier.show(
                 context,
                 context.getString(R.string.update_failed_title),
                 intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                     ?: context.getString(R.string.update_failed_body),
             )
+        }
+    }
+
+    private fun fallBackToSystemInstaller(context: Context, intent: Intent): Boolean {
+        val apk = intent.getStringExtra(AppUpdater.EXTRA_APK_PATH)?.let(::File)
+        if (apk == null || !apk.exists()) return false
+        return try {
+            AppUpdater.openSystemInstaller(context, apk)
+            AppUpdater.markSessionBlocked(context)
+            true
+        } catch (e: Exception) {
+            false
         }
     }
 }

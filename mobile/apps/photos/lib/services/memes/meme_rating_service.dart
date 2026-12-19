@@ -14,6 +14,9 @@ import "package:shared_preferences/shared_preferences.dart";
 /// The user's own 1–5 ratings of memes (no ML involved), kept on the
 /// device and keyed by MediaStore id. Only photos in the memes album are
 /// rated.
+/// Not a score: the "important chats" category, stored like a rating.
+const kMemeImportant = 6;
+
 class MemeRatingService {
   MemeRatingService._();
 
@@ -43,13 +46,13 @@ class MemeRatingService {
 
   Future<Map<String, int>> all() async => Map.of(await _load());
 
-  /// Sets (1–5) or clears (null) the rating of [localId].
+  /// Sets 1–5 or [kMemeImportant], or clears (null) the rating of [localId].
   Future<void> setRating(String localId, int? rating) async {
     final ratings = await _load();
     if (rating == null) {
       ratings.remove(localId);
     } else {
-      ratings[localId] = rating.clamp(1, 5);
+      ratings[localId] = rating.clamp(1, kMemeImportant);
     }
     await (await SharedPreferences.getInstance()).setString(
       _kRatings,

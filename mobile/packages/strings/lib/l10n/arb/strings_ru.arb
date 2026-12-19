@@ -5452,5 +5452,7 @@
   "memesByRating": "Сортировка по оценке",
   "memesBestFirst": "Сначала лучшие",
   "memesWorstFirst": "Сначала худшие",
-  "memesRatingCount": "{count} шт."
+  "memesRatingCount": "{count} шт.",
+  "memesImportantChats": "Важные переговоры",
+  "memesImportantShort": "Важное"
 }

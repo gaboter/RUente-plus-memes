@@ -53,6 +53,7 @@ class _MemesByRatingPageState extends State<MemesByRatingPage> {
     final colors = context.componentColors;
     final files = _files;
     final groups = <int?>[
+      kMemeImportant,
       ...(_bestFirst ? [5, 4, 3, 2, 1] : [1, 2, 3, 4, 5]),
       null,
     ];
@@ -99,6 +100,11 @@ class _MemesByRatingPageState extends State<MemesByRatingPage> {
                                 Icons.star_outline_rounded,
                                 color: colors.textLight,
                               )
+                            else if (g == kMemeImportant)
+                              Icon(
+                                kMemeImportantIcon,
+                                color: memeRatingColor(g),
+                              )
                             else
                               for (var i = 0; i < g; i++)
                                 Icon(
@@ -108,7 +114,11 @@ class _MemesByRatingPageState extends State<MemesByRatingPage> {
                                 ),
                             const SizedBox(width: 8),
                             Text(
-                              g == null ? strings.memesRatingNone : "",
+                              g == null
+                                  ? strings.memesRatingNone
+                                  : g == kMemeImportant
+                                  ? strings.memesImportantChats
+                                  : "",
                               style: TextStyles.body.copyWith(
                                 color: colors.textBase,
                               ),

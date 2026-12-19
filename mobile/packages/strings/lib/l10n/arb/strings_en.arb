@@ -5618,5 +5618,7 @@
   "memesBestFirst": "Best first",
   "memesWorstFirst": "Worst first",
   "memesRatingCount": "{count} memes",
-  "@memesRatingCount": {"placeholders": {"count": {"type": "int"}}}
+  "@memesRatingCount": {"placeholders": {"count": {"type": "int"}}},
+  "memesImportantChats": "Important chats",
+  "memesImportantShort": "Chats"
 }

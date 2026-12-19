@@ -8,6 +8,10 @@ const kMemeRatingColors = <Color>[
   Color(0xFFF2C94C), // 3
   Color(0xFF8BCF6A), // 4
   Color(0xFF4CC38A), // 5
+  Color(0xFF6E9BF5), // important chats
 ];
 
-Color memeRatingColor(int rating) => kMemeRatingColors[rating.clamp(1, 5) - 1];
+Color memeRatingColor(int rating) => kMemeRatingColors[rating.clamp(1, 6) - 1];
+
+/// Icon for the "important chats" category.
+const kMemeImportantIcon = Icons.forum_rounded;

@@ -6,6 +6,7 @@ import "package:flutter/services.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/services/memes/meme_rating_service.dart";
 import "package:photos/ui/memes/meme_rating_colors.dart";
+import "package:photos/ui/memes/meme_rating_page.dart";
 
 /// Viewer bottom-bar button for pictures in the memes album: an empty star
 /// when unrated, the star with the number when rated. Hidden otherwise.
@@ -81,13 +82,15 @@ class _MemeRatingButtonState extends State<MemeRatingButton> {
                 Icon(
                   rating == null
                       ? Icons.star_outline_rounded
+                      : rating == kMemeImportant
+                      ? kMemeImportantIcon
                       : Icons.star_rounded,
                   color: rating == null
                       ? Colors.white
                       : memeRatingColor(rating),
                   size: 24,
                 ),
-                if (rating != null) ...[
+                if (rating != null && rating != kMemeImportant) ...[
                   const SizedBox(width: 4),
                   Text(
                     "$rating",
@@ -169,6 +172,15 @@ Future<void> showMemeRatingSheet(BuildContext context, EnteFile file) async {
                     ),
                   ],
                 ],
+              ),
+              const SizedBox(height: 8),
+              ImportantChatsButton(
+                selected: current == kMemeImportant,
+                onTap: () async {
+                  unawaited(HapticFeedback.selectionClick());
+                  await service.setRating(file.localID!, kMemeImportant);
+                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                },
               ),
               if (current != null) ...[
                 const SizedBox(height: 8),

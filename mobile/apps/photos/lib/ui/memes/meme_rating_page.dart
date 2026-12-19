@@ -237,18 +237,28 @@ class _RatingBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            for (var r = 1; r <= 5; r++) ...[
-              if (r > 1) const SizedBox(width: 8),
-              Expanded(
-                child: _RatingButton(
-                  rating: r,
-                  selected: current == r,
-                  onTap: () => onRate(r),
-                ),
-              ),
-            ],
+            Row(
+              children: [
+                for (var r = 1; r <= 5; r++) ...[
+                  if (r > 1) const SizedBox(width: 8),
+                  Expanded(
+                    child: _RatingButton(
+                      rating: r,
+                      selected: current == r,
+                      onTap: () => onRate(r),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+            ImportantChatsButton(
+              selected: current == kMemeImportant,
+              onTap: () => onRate(kMemeImportant),
+            ),
           ],
         ),
       ),
@@ -293,6 +303,54 @@ class _RatingButton extends StatelessWidget {
                 Icons.star_rounded,
                 size: 14,
                 color: selected ? Colors.black54 : color.withValues(alpha: 0.7),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Wide button for the "important chats" category (not a score).
+class ImportantChatsButton extends StatelessWidget {
+  final bool selected;
+  final VoidCallback onTap;
+
+  const ImportantChatsButton({
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = memeRatingColor(kMemeImportant);
+    return Material(
+      color: selected ? color : color.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: SizedBox(
+          height: 48,
+          width: double.infinity,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                kMemeImportantIcon,
+                size: 20,
+                color: selected ? Colors.black : color,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                context.strings.memesImportantChats,
+                style: TextStyle(
+                  color: selected ? Colors.black : color,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),

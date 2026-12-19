@@ -5622,5 +5622,7 @@
   "memesImportantChats": "Important chats",
   "memesImportantShort": "Chats",
   "memesNotAMeme": "Not a meme",
-  "memesRemovedFromMemes": "Removed from memes"
+  "memesRemovedFromMemes": "Removed from memes",
+  "memesSkip": "Skip",
+  "memesDeletePicture": "Delete from phone"
 }

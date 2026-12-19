@@ -5456,5 +5456,7 @@
   "memesImportantChats": "Важные переговоры",
   "memesImportantShort": "Важное",
   "memesNotAMeme": "Не мем",
-  "memesRemovedFromMemes": "Убрано из мемов"
+  "memesRemovedFromMemes": "Убрано из мемов",
+  "memesSkip": "Пропустить",
+  "memesDeletePicture": "Удалить с телефона"
 }

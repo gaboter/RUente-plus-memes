@@ -12,6 +12,7 @@ import "package:photos/services/memes/meme_rating_service.dart";
 import "package:photos/ui/folders/app_snack_bar.dart";
 import "package:photos/ui/memes/meme_rating_colors.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
+import "package:photos/utils/delete_file_util.dart";
 
 /// Rate memes one by one: the meme fills the screen, 1–5 below. A tap
 /// rates it and slides in the next one; "Previous" goes back to re-rate.
@@ -66,6 +67,26 @@ class _MemeRatingPageState extends State<MemeRatingPage> {
       _ratings[file.localID!] = rating;
       _forward = true;
       _index++;
+    });
+  }
+
+  void _skip() {
+    setState(() {
+      _forward = true;
+      _index++;
+    });
+  }
+
+  /// Deletes the current picture from the phone (Android asks to confirm).
+  Future<void> _delete() async {
+    final queue = _queue!;
+    final file = queue[_index];
+    final deleted = await deleteFilesOnDeviceOnly(context, [file]);
+    if (deleted.isEmpty || !mounted) return;
+    await _service.setRating(file.localID!, null);
+    setState(() {
+      queue.remove(file);
+      _forward = true;
     });
   }
 
@@ -147,6 +168,34 @@ class _MemeRatingPageState extends State<MemeRatingPage> {
             color: Colors.white,
             disabledColor: Colors.white24,
           ),
+          if (queue != null && !done)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+              onSelected: (value) {
+                if (value == "not_meme") _notAMeme();
+                if (value == "delete") _delete();
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: "not_meme",
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.remove_circle_outline_rounded),
+                    title: Text(strings.memesNotAMeme),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: "delete",
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    iconColor: Theme.of(context).colorScheme.error,
+                    textColor: Theme.of(context).colorScheme.error,
+                    leading: const Icon(Icons.delete_outline_rounded),
+                    title: Text(strings.memesDeletePicture),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
       body: queue == null
@@ -184,7 +233,7 @@ class _MemeRatingPageState extends State<MemeRatingPage> {
                 _RatingBar(
                   current: _ratings[queue[_index].localID],
                   onRate: _rate,
-                  onNotAMeme: _notAMeme,
+                  onSkip: _skip,
                 ),
               ],
             ),
@@ -273,12 +322,12 @@ class _MemeImageState extends State<_MemeImage> {
 class _RatingBar extends StatelessWidget {
   final int? current;
   final ValueChanged<int> onRate;
-  final VoidCallback onNotAMeme;
+  final VoidCallback onSkip;
 
   const _RatingBar({
     required this.current,
     required this.onRate,
-    required this.onNotAMeme,
+    required this.onSkip,
   });
 
   @override
@@ -314,7 +363,7 @@ class _RatingBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                _NotAMemeButton(onTap: onNotAMeme),
+                _SkipButton(onTap: onSkip),
               ],
             ),
           ],
@@ -418,10 +467,10 @@ class ImportantChatsButton extends StatelessWidget {
   }
 }
 
-class _NotAMemeButton extends StatelessWidget {
+class _SkipButton extends StatelessWidget {
   final VoidCallback onTap;
 
-  const _NotAMemeButton({required this.onTap});
+  const _SkipButton({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -438,19 +487,19 @@ class _NotAMemeButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.remove_circle_outline_rounded,
-                  size: 20,
-                  color: Colors.white70,
-                ),
-                const SizedBox(width: 6),
                 Text(
-                  context.strings.memesNotAMeme,
+                  context.strings.memesSkip,
                   style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.skip_next_rounded,
+                  size: 22,
+                  color: Colors.white70,
                 ),
               ],
             ),

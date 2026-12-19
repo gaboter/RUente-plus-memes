@@ -221,6 +221,18 @@ class MemeMoveService {
   Future<void> requestManageMedia() =>
       _channel.invokeMethod("requestManageMedia");
 
+  /// Whether Android exempts the app from battery optimisation (then the
+  /// new-picture trigger is not deferred).
+  Future<bool> isIgnoringBatteryOptimizations() async =>
+      await _channel.invokeMethod<bool>("isIgnoringBatteryOptimizations") ??
+      false;
+
+  Future<void> requestIgnoreBatteryOptimizations() =>
+      _channel.invokeMethod("requestIgnoreBatteryOptimizations");
+
+  Future<void> openAutostartSettings() =>
+      _channel.invokeMethod("openAutostartSettings");
+
   Future<Map<String, String?>> _relativePaths(List<String> ids) async {
     final result = await _channel.invokeMapMethod<String, String?>(
       "relativePaths",

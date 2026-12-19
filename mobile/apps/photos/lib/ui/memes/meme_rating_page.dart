@@ -1,0 +1,303 @@
+import "dart:async";
+import "dart:io";
+
+import "package:ente_strings/ente_strings.dart";
+import "package:flutter/material.dart";
+import "package:flutter/services.dart";
+import "package:photos/models/file/file.dart";
+import "package:photos/module/download/file.dart";
+import "package:photos/services/memes/meme_rating_service.dart";
+import "package:photos/ui/memes/meme_rating_colors.dart";
+import "package:photos/ui/viewer/file/thumbnail_widget.dart";
+
+/// Rate memes one by one: the meme fills the screen, 1–5 below. A tap
+/// rates it and slides in the next one; "Previous" goes back to re-rate.
+/// Unrated memes come first.
+class MemeRatingPage extends StatefulWidget {
+  const MemeRatingPage({super.key});
+
+  @override
+  State<MemeRatingPage> createState() => _MemeRatingPageState();
+}
+
+class _MemeRatingPageState extends State<MemeRatingPage> {
+  final _service = MemeRatingService.instance;
+  List<EnteFile>? _queue;
+  Map<String, int> _ratings = {};
+  int _index = 0;
+  bool _forward = true;
+  bool _allRated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(onlyUnrated: true);
+  }
+
+  Future<void> _load({required bool onlyUnrated}) async {
+    final files = await _service.memeFiles();
+    final ratings = await _service.all();
+    final queue = onlyUnrated
+        ? files.where((f) => !ratings.containsKey(f.localID)).toList()
+        : files;
+    if (!mounted) return;
+    setState(() {
+      _ratings = ratings;
+      _allRated = files.isNotEmpty && queue.isEmpty;
+      _queue = queue;
+      _index = 0;
+      _forward = true;
+    });
+  }
+
+  Future<void> _rate(int rating) async {
+    final queue = _queue!;
+    final file = queue[_index];
+    unawaited(HapticFeedback.selectionClick());
+    await _service.setRating(file.localID!, rating);
+    if (!mounted) return;
+    setState(() {
+      _ratings[file.localID!] = rating;
+      _forward = true;
+      _index++;
+    });
+  }
+
+  void _back() {
+    if (_index == 0) return;
+    setState(() {
+      _forward = false;
+      _index--;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.strings;
+    final queue = _queue;
+    final done = queue != null && _index >= queue.length;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(strings.memesRate),
+        actions: [
+          if (queue != null && queue.isNotEmpty)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Text(
+                  strings.memesRateProgress(
+                    done: _index.clamp(0, queue.length),
+                    total: queue.length,
+                  ),
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ),
+            ),
+          IconButton(
+            tooltip: strings.memesRateBack,
+            onPressed: _index > 0 ? _back : null,
+            icon: const Icon(Icons.undo_rounded),
+            color: Colors.white,
+            disabledColor: Colors.white24,
+          ),
+        ],
+      ),
+      body: queue == null
+          ? const Center(child: CircularProgressIndicator())
+          : queue.isEmpty || done
+          ? _finished(context, queue.isEmpty && !_allRated)
+          : Column(
+              children: [
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) {
+                      final incoming =
+                          child.key == ValueKey(queue[_index].localID);
+                      final dx = (_forward ? 1.0 : -1.0) * (incoming ? 1 : -1);
+                      return SlideTransition(
+                        position: Tween(
+                          begin: Offset(dx * 0.35, 0),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: FadeTransition(opacity: animation, child: child),
+                      );
+                    },
+                    child: _MemeImage(
+                      queue[_index],
+                      key: ValueKey(queue[_index].localID),
+                    ),
+                  ),
+                ),
+                if (_index + 1 < queue.length)
+                  // Warm up the next picture.
+                  Offstage(child: _MemeImage(queue[_index + 1])),
+                _RatingBar(
+                  current: _ratings[queue[_index].localID],
+                  onRate: _rate,
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _finished(BuildContext context, bool empty) {
+    final strings = context.strings;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              empty ? strings.memesRateEmpty : strings.memesRateDone,
+              style: const TextStyle(color: Colors.white, fontSize: 18),
+              textAlign: TextAlign.center,
+            ),
+            if (!empty) ...[
+              const SizedBox(height: 20),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white38),
+                ),
+                onPressed: () => _load(onlyUnrated: false),
+                child: Text(strings.memesRateAll),
+              ),
+              if (_index > 0) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _back,
+                  child: Text(
+                    strings.memesRateBack,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MemeImage extends StatefulWidget {
+  final EnteFile file;
+
+  const _MemeImage(this.file, {super.key});
+
+  @override
+  State<_MemeImage> createState() => _MemeImageState();
+}
+
+class _MemeImageState extends State<_MemeImage> {
+  late final Future<File?> _file = getFile(widget.file);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<File?>(
+      future: _file,
+      builder: (context, snapshot) {
+        final file = snapshot.data;
+        if (file == null) {
+          return Center(
+            child: SizedBox.square(
+              dimension: 220,
+              child: ThumbnailWidget(widget.file, fit: BoxFit.contain),
+            ),
+          );
+        }
+        return Image.file(
+          file,
+          fit: BoxFit.contain,
+          width: double.infinity,
+          height: double.infinity,
+          gaplessPlayback: true,
+        );
+      },
+    );
+  }
+}
+
+class _RatingBar extends StatelessWidget {
+  final int? current;
+  final ValueChanged<int> onRate;
+
+  const _RatingBar({required this.current, required this.onRate});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+        child: Row(
+          children: [
+            for (var r = 1; r <= 5; r++) ...[
+              if (r > 1) const SizedBox(width: 8),
+              Expanded(
+                child: _RatingButton(
+                  rating: r,
+                  selected: current == r,
+                  onTap: () => onRate(r),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RatingButton extends StatelessWidget {
+  final int rating;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RatingButton({
+    required this.rating,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = memeRatingColor(rating);
+    return Material(
+      color: selected ? color : color.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: SizedBox(
+          height: 60,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                "$rating",
+                style: TextStyle(
+                  color: selected ? Colors.black : color,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Icon(
+                Icons.star_rounded,
+                size: 14,
+                color: selected ? Colors.black54 : color.withValues(alpha: 0.7),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

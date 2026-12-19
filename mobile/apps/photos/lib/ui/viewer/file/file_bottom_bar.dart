@@ -23,6 +23,7 @@ import "package:photos/ui/actions/collection/collection_sharing_actions.dart";
 import "package:photos/ui/actions/file/file_actions.dart";
 import "package:photos/ui/collections/collection_action_sheet.dart";
 import "package:photos/ui/folders/album_actions.dart";
+import "package:photos/ui/memes/meme_rating_button.dart";
 import "package:photos/ui/viewer/actions/suggest_delete_sheet.dart";
 import "package:photos/ui/viewer/file/file_share_button.dart";
 import "package:photos/utils/delete_file_util.dart";
@@ -167,6 +168,7 @@ class FileBottomBarState extends State<FileBottomBar> {
       );
 
       if (isLocalGalleryMode && widget.file.localID != null) {
+        children.add(MemeRatingButton(widget.file));
         children.add(
           Tooltip(
             message: context.strings.albumMoveTo,

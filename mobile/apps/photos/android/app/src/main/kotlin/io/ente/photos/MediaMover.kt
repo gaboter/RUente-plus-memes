@@ -71,7 +71,51 @@ class MediaMover(private val activity: FragmentActivity, messenger: BinaryMessen
             }
             "isDownloadWatchEnabled" ->
                 result.success(io.ente.photos.memes.MemeInbox.isWatchEnabled(activity))
-            "takeMemeInbox" -> result.success(io.ente.photos.memes.MemeInbox.take(activity))
+            "takeMemeInbox" -> {
+                io.ente.photos.memes.DownloadWatcher.catchUp(activity.applicationContext)
+                result.success(io.ente.photos.memes.MemeInbox.take(activity))
+            }
+            "isIgnoringBatteryOptimizations" -> {
+                val pm = activity.getSystemService(android.os.PowerManager::class.java)
+                result.success(pm.isIgnoringBatteryOptimizations(activity.packageName))
+            }
+            "requestIgnoreBatteryOptimizations" -> {
+                try {
+                    @android.annotation.SuppressLint("BatteryLife")
+                    val intent = android.content.Intent(
+                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:${activity.packageName}"),
+                    )
+                    activity.startActivity(intent)
+                } catch (e: Exception) {
+                    activity.startActivity(
+                        android.content.Intent(
+                            android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                        ),
+                    )
+                }
+                result.success(null)
+            }
+            "openAutostartSettings" -> {
+                // MIUI keeps its own "Autostart" switch; without it the boot
+                // receiver never runs. Other phones: app details.
+                val miui = android.content.Intent().setComponent(
+                    android.content.ComponentName(
+                        "com.miui.securitycenter",
+                        "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                    ),
+                )
+                val fallback = android.content.Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${activity.packageName}"),
+                )
+                try {
+                    activity.startActivity(miui)
+                } catch (e: Exception) {
+                    activity.startActivity(fallback)
+                }
+                result.success(null)
+            }
             "canManageMedia" -> result.success(
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                     MediaStore.canManageMedia(activity),

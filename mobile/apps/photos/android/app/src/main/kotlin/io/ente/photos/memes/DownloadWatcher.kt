@@ -44,6 +44,18 @@ object DownloadWatcher {
         if (scheduler(context).getPendingJob(JOB_ID) == null) schedule(context)
     }
 
+    /**
+     * Asks about pictures that arrived while the trigger did not fire (Android
+     * defers jobs of rarely used apps for hours). Called when the app opens.
+     */
+    fun catchUp(context: Context) {
+        if (!MemeInbox.isWatchEnabled(context)) return
+        thread(name = "meme-download-catch-up") {
+            processNewImages(context)
+            ensureScheduled(context)
+        }
+    }
+
     fun schedule(context: Context) {
         val job = JobInfo.Builder(JOB_ID, ComponentName(context, NewImageJobService::class.java))
             .addTriggerContentUri(
@@ -75,6 +87,7 @@ object DownloadWatcher {
     }
 
     /** Handles images newer than the last one seen. Runs off the main thread. */
+    @Synchronized
     fun processNewImages(context: Context) {
         val lastSeen = MemeInbox.lastSeenId(context)
         val newImages = mutableListOf<NewImage>()
@@ -139,14 +152,21 @@ object DownloadWatcher {
 
 class NewImageJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
-        // Content-trigger jobs fire once; re-arm before doing the work.
-        DownloadWatcher.schedule(applicationContext)
         thread(name = "meme-download-watch") {
-            DownloadWatcher.processNewImages(applicationContext)
-            jobFinished(params, false)
+            try {
+                DownloadWatcher.processNewImages(applicationContext)
+            } finally {
+                jobFinished(params, false)
+                // Content-trigger jobs fire once. Re-arm only after finishing:
+                // scheduling the same id while it runs would cancel this run.
+                DownloadWatcher.schedule(applicationContext)
+            }
         }
         return true
     }
 
-    override fun onStopJob(params: JobParameters): Boolean = false
+    override fun onStopJob(params: JobParameters): Boolean {
+        DownloadWatcher.schedule(applicationContext)
+        return false
+    }
 }

@@ -28,6 +28,7 @@ import 'package:photos/module/download/gallery.dart';
 import 'package:photos/service_locator.dart';
 import 'package:photos/services/collections_service.dart';
 import "package:photos/services/files_service.dart";
+import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/states/location_screen_state.dart";
 import "package:photos/theme/ente_theme.dart";
 import 'package:photos/ui/actions/collection/collection_sharing_actions.dart';
@@ -39,6 +40,8 @@ import 'package:photos/ui/components/buttons/button_widget.dart';
 import 'package:photos/ui/components/models/button_type.dart';
 import "package:photos/ui/folders/album_actions.dart";
 import "package:photos/ui/folders/folder_settings_sheet.dart";
+import "package:photos/ui/memes/meme_rating_page.dart";
+import "package:photos/ui/memes/memes_by_rating_page.dart";
 import 'package:photos/ui/notification/toast.dart';
 import 'package:photos/ui/tools/free_space_page.dart';
 import "package:photos/ui/viewer/album_slideshow/album_slideshow.dart";
@@ -249,6 +252,8 @@ enum AlbumPopupAction {
   editLocation,
   deleteLocation,
   galleryGuestView,
+  rateMemes,
+  memesByRating,
 }
 
 class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
@@ -650,6 +655,18 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
                     size: IconSizes.small,
                   ),
                 ),
+              if (_isMemesAlbum) ...[
+                _menuOption(
+                  AlbumPopupAction.rateMemes,
+                  strings.memesRate,
+                  const Icon(Icons.star_half_rounded, size: IconSizes.small),
+                ),
+                _menuOption(
+                  AlbumPopupAction.memesByRating,
+                  strings.memesByRating,
+                  const Icon(Icons.sort_rounded, size: IconSizes.small),
+                ),
+              ],
               _slideshowMenuOption(strings),
               if (isLocalGalleryMode)
                 _menuOption(
@@ -671,6 +688,10 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
                   context,
                   folderName: widget.deviceCollection!.name,
                 );
+              } else if (value == AlbumPopupAction.rateMemes) {
+                await routeToPage(context, const MemeRatingPage());
+              } else if (value == AlbumPopupAction.memesByRating) {
+                await routeToPage(context, const MemesByRatingPage());
               } else if (value == AlbumPopupAction.delete) {
                 final deleted = await deleteLocalAlbum(
                   context,
@@ -1118,6 +1139,11 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
       galleryType == GalleryType.localFolder &&
       _isDeviceFolderBackedUp &&
       widget.onDisableDeviceFolderBackup != null;
+
+  bool get _isMemesAlbum =>
+      isLocalGalleryMode &&
+      widget.deviceCollection?.name.toLowerCase() ==
+          kMemesFolderName.toLowerCase();
 
   bool get _isAlbumSlideshowAvailable =>
       widget.collection != null || widget.deviceCollection != null;

@@ -19,19 +19,34 @@ class MemesSettingsPage extends StatefulWidget {
   State<MemesSettingsPage> createState() => _MemesSettingsPageState();
 }
 
-class _MemesSettingsPageState extends State<MemesSettingsPage> {
+class _MemesSettingsPageState extends State<MemesSettingsPage>
+    with WidgetsBindingObserver {
   final _classifier = MemeClassifierService.instance;
   double? _threshold;
   bool? _auto;
   bool _askDownloads = false;
   bool _canManageMedia = true;
+  bool _batteryFree = true;
   int _labels = 0;
   List<MemeMoveBatch> _journal = const [];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _reload();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from a system settings screen: show the new state.
+    if (state == AppLifecycleState.resumed) _reload();
   }
 
   Future<void> _reload() async {
@@ -40,6 +55,9 @@ class _MemesSettingsPageState extends State<MemesSettingsPage> {
         .isDownloadWatchEnabled();
     final canManageMedia =
         !Platform.isAndroid || await MemeMoveService.instance.canManageMedia();
+    final batteryFree =
+        !Platform.isAndroid ||
+        await MemeMoveService.instance.isIgnoringBatteryOptimizations();
     final threshold = await _classifier.getThreshold();
     final auto = await _classifier.isAutoAfterIndexingEnabled();
     final labels = await _classifier.labelCount();
@@ -50,6 +68,7 @@ class _MemesSettingsPageState extends State<MemesSettingsPage> {
       _auto = auto;
       _askDownloads = askDownloads;
       _canManageMedia = canManageMedia;
+      _batteryFree = batteryFree;
       _labels = labels;
       _journal = journal;
     });
@@ -121,6 +140,25 @@ class _MemesSettingsPageState extends State<MemesSettingsPage> {
             onTap: () async {
               await MemeMoveService.instance.requestManageMedia();
             },
+          ),
+        ],
+        if (_askDownloads && !_batteryFree) ...[
+          const SizedBox(height: 8),
+          SettingsItem(
+            title: strings.memesBatteryTitle,
+            subtitle: strings.memesBatteryHint,
+            icon: HugeIcons.strokeRoundedBatteryFull,
+            onTap: () =>
+                MemeMoveService.instance.requestIgnoreBatteryOptimizations(),
+          ),
+        ],
+        if (_askDownloads) ...[
+          const SizedBox(height: 8),
+          SettingsItem(
+            title: strings.memesAutostartTitle,
+            subtitle: strings.memesAutostartHint,
+            icon: HugeIcons.strokeRoundedRepeat,
+            onTap: () => MemeMoveService.instance.openAutostartSettings(),
           ),
         ],
         const SizedBox(height: 16),

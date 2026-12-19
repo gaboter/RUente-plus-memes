@@ -64,10 +64,11 @@ Future<bool> moveFilesToAlbum(
     showDragHandle: true,
     builder: (_) => DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.6,
-      minChildSize: 0.25,
+      // Opens nearly full so a fling scrolls the list instead of first
+      // growing the sheet; dragging down from the top closes it.
+      initialChildSize: 0.85,
+      minChildSize: 0.4,
       maxChildSize: 0.92,
-      snap: true,
       // Dragging the list down from its top shrinks and closes the sheet.
       builder: (context, controller) => _AlbumPickerSheet(
         collections: collections,
@@ -179,7 +180,10 @@ class _AlbumPickerSheet extends StatelessWidget {
 
     return ListView(
       controller: controller,
-      padding: const EdgeInsets.only(bottom: 16),
+      // Keep the last album above Android's navigation buttons.
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 24,
+      ),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),

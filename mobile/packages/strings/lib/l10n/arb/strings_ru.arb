@@ -5435,5 +5435,22 @@
   "albumDeleteKeepPhotosHint": "Фото останутся в общей ленте, просто без альбома.",
   "albumDeleteWithPhotos": "Удалить альбом и фото ({count})",
   "albumDeleteWithPhotosHint": "Фото будут удалены с телефона.",
-  "albumDeleted": "Альбом «{name}» удалён"
+  "albumDeleted": "Альбом «{name}» удалён",
+  "memesBatteryTitle": "Спрашивать без задержек",
+  "memesBatteryHint": "Android откладывает фоновую работу редко открываемых приложений на часы. Снимите ограничение батареи для Gallery Mem, чтобы вопросы приходили сразу.",
+  "memesAutostartTitle": "Автозапуск",
+  "memesAutostartHint": "Разрешите Gallery Mem автозапуск, чтобы вопросы продолжали приходить после перезагрузки телефона.",
+  "memesRate": "Оценить мемы",
+  "memesRateProgress": "{done} из {total}",
+  "memesRateDone": "Все мемы оценены",
+  "memesRateAll": "Пройтись по всем мемам ещё раз",
+  "memesRateEmpty": "В альбоме мемов пока пусто",
+  "memesRateBack": "Назад",
+  "memesRating": "Оценка мема",
+  "memesRatingNone": "Без оценки",
+  "memesRatingRemove": "Убрать оценку",
+  "memesByRating": "Сортировка по оценке",
+  "memesBestFirst": "Сначала лучшие",
+  "memesWorstFirst": "Сначала худшие",
+  "memesRatingCount": "{count} шт."
 }

@@ -12,7 +12,7 @@ import "package:photos/ui/viewer/file/thumbnail_widget.dart";
 
 /// Rate memes one by one: the meme fills the screen, 1–5 below. A tap
 /// rates it and slides in the next one; "Previous" goes back to re-rate.
-/// Unrated memes come first.
+/// Only unrated memes, in random order.
 class MemeRatingPage extends StatefulWidget {
   const MemeRatingPage({super.key});
 
@@ -37,9 +37,12 @@ class _MemeRatingPageState extends State<MemeRatingPage> {
   Future<void> _load({required bool onlyUnrated}) async {
     final files = await _service.memeFiles();
     final ratings = await _service.all();
-    final queue = onlyUnrated
-        ? files.where((f) => !ratings.containsKey(f.localID)).toList()
-        : files;
+    // Random order, so each session brings different memes.
+    final queue =
+        (onlyUnrated
+              ? files.where((f) => !ratings.containsKey(f.localID)).toList()
+              : List.of(files))
+          ..shuffle();
     if (!mounted) return;
     setState(() {
       _ratings = ratings;

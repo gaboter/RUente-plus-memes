@@ -5454,5 +5454,7 @@
   "memesWorstFirst": "Сначала худшие",
   "memesRatingCount": "{count} шт.",
   "memesImportantChats": "Важные переговоры",
-  "memesImportantShort": "Важное"
+  "memesImportantShort": "Важное",
+  "memesNotAMeme": "Не мем",
+  "memesRemovedFromMemes": "Убрано из мемов"
 }

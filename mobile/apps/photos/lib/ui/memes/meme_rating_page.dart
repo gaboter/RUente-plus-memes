@@ -6,7 +6,10 @@ import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/module/download/file.dart";
+import "package:photos/services/memes/meme_classifier_service.dart";
+import "package:photos/services/memes/meme_move_service.dart";
 import "package:photos/services/memes/meme_rating_service.dart";
+import "package:photos/ui/folders/app_snack_bar.dart";
 import "package:photos/ui/memes/meme_rating_colors.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
 
@@ -64,6 +67,44 @@ class _MemeRatingPageState extends State<MemeRatingPage> {
       _forward = true;
       _index++;
     });
+  }
+
+  /// Takes the current picture out of the memes album (it slipped in by
+  /// mistake), teaches the meme classifier, and shows the next one.
+  Future<void> _notAMeme() async {
+    final queue = _queue!;
+    final file = queue[_index];
+    final messenger = ScaffoldMessenger.of(context);
+    final strings = context.strings;
+    unawaited(HapticFeedback.mediumImpact());
+    setState(() {
+      queue.removeAt(_index);
+      _forward = true;
+    });
+    final result = await MemeMoveService.instance.moveOutOfMemes([file]);
+    await _service.setRating(file.localID!, null);
+    await MemeClassifierService.instance.recordFeedback(notMemes: [file]);
+    final batch = result.batch;
+    messenger.showSnackBar(
+      appSnackBar(
+        icon: result.moved > 0 ? Icons.remove_circle_outline : Icons.error,
+        content: Text(
+          result.moved > 0
+              ? strings.memesRemovedFromMemes
+              : strings.memesMoveFailed(count: result.failed),
+        ),
+        action: batch == null
+            ? null
+            : SnackBarAction(
+                label: strings.undo,
+                onPressed: () async {
+                  await MemeMoveService.instance.undo(batch.id);
+                  if (!mounted) return;
+                  setState(() => queue.insert(_index, file));
+                },
+              ),
+      ),
+    );
   }
 
   void _back() {
@@ -143,6 +184,7 @@ class _MemeRatingPageState extends State<MemeRatingPage> {
                 _RatingBar(
                   current: _ratings[queue[_index].localID],
                   onRate: _rate,
+                  onNotAMeme: _notAMeme,
                 ),
               ],
             ),
@@ -231,8 +273,13 @@ class _MemeImageState extends State<_MemeImage> {
 class _RatingBar extends StatelessWidget {
   final int? current;
   final ValueChanged<int> onRate;
+  final VoidCallback onNotAMeme;
 
-  const _RatingBar({required this.current, required this.onRate});
+  const _RatingBar({
+    required this.current,
+    required this.onRate,
+    required this.onNotAMeme,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -258,9 +305,17 @@ class _RatingBar extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            ImportantChatsButton(
-              selected: current == kMemeImportant,
-              onTap: () => onRate(kMemeImportant),
+            Row(
+              children: [
+                Expanded(
+                  child: ImportantChatsButton(
+                    selected: current == kMemeImportant,
+                    onTap: () => onRate(kMemeImportant),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _NotAMemeButton(onTap: onNotAMeme),
+              ],
             ),
           ],
         ),
@@ -356,6 +411,49 @@ class ImportantChatsButton extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NotAMemeButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _NotAMemeButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: SizedBox(
+          height: 48,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.remove_circle_outline_rounded,
+                  size: 20,
+                  color: Colors.white70,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  context.strings.memesNotAMeme,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

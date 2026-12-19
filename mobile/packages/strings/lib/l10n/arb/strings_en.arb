@@ -5620,5 +5620,7 @@
   "memesRatingCount": "{count} memes",
   "@memesRatingCount": {"placeholders": {"count": {"type": "int"}}},
   "memesImportantChats": "Important chats",
-  "memesImportantShort": "Chats"
+  "memesImportantShort": "Chats",
+  "memesNotAMeme": "Not a meme",
+  "memesRemovedFromMemes": "Removed from memes"
 }

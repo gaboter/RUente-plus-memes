@@ -3,6 +3,7 @@ import "dart:convert";
 import "package:flutter/services.dart";
 import "package:logging/logging.dart";
 import "package:photos/models/file/file.dart";
+import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/services/sync/local_sync_service.dart";
 import "package:shared_preferences/shared_preferences.dart";
@@ -99,6 +100,40 @@ class MemeMoveService {
     }
     final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), "_").trim();
     return "Pictures/$safe/";
+  }
+
+  /// Takes [files] out of the memes album: back to where they were moved
+  /// from (per the journal), otherwise to the hidden `Pictures/Без альбома`.
+  /// Each move is journaled, so it can be undone.
+  Future<MemeMoveResult> moveOutOfMemes(List<EnteFile> files) async {
+    final journal = await getJournal();
+    final byTarget = <String, List<EnteFile>>{};
+    for (final file in files) {
+      final id = file.localID;
+      if (id == null) continue;
+      String? origin;
+      for (final batch in journal) {
+        final from = batch.sources[id];
+        if (from != null &&
+            batch.target.toLowerCase() == memesRelativePath.toLowerCase() &&
+            !from.toLowerCase().startsWith(memesRelativePath.toLowerCase())) {
+          origin = from;
+          break;
+        }
+      }
+      origin ??= "Pictures/$kUnsortedFolderName/";
+      (byTarget[origin] ??= []).add(file);
+    }
+    var moved = 0;
+    var failed = 0;
+    MemeMoveBatch? last;
+    for (final entry in byTarget.entries) {
+      final result = await moveToFolder(entry.value, entry.key);
+      moved += result.moved;
+      failed += result.failed;
+      last = result.batch ?? last;
+    }
+    return MemeMoveResult(moved, failed, byTarget.length == 1 ? last : null);
   }
 
   /// Moves [files] into [relativePath] (e.g. `Pictures/Cats/`) and records

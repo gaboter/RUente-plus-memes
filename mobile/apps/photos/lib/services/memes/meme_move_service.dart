@@ -2,9 +2,11 @@ import "dart:convert";
 
 import "package:flutter/services.dart";
 import "package:logging/logging.dart";
+import "package:photos/db/offline_files_db.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
+import "package:photos/services/memes/meme_rating_service.dart";
 import "package:photos/services/sync/local_sync_service.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
@@ -47,6 +49,17 @@ class MemeMoveResult {
   final MemeMoveBatch? batch;
 
   const MemeMoveResult(this.moved, this.failed, this.batch);
+
+  /// Those of [files] that were really moved.
+  List<EnteFile> movedOf(Iterable<EnteFile> files) => [
+    for (final file in files)
+      if (file.localID != null &&
+          (batch?.sources.containsKey(
+                MemeMoveService.instance.currentId(file.localID!),
+              ) ??
+              false))
+        file,
+  ];
 }
 
 /// Moves files into `Pictures/Memes` through MediaStore (see MediaMover.kt)
@@ -59,9 +72,28 @@ class MemeMoveService {
   static const memesRelativePath = "Pictures/Memes/";
   static const _channel = MethodChannel("gallerymem/media_mover");
   static const _kJournal = "memes.move_journal";
-  static const _maxJournalEntries = 50;
+  static const _maxJournalEntries = 300;
 
   final _logger = Logger("MemeMoveService");
+
+  /// Old id -> new id of files that had to be copied (see MediaStoreMove.kt).
+  final _newIds = <String, String>{};
+
+  /// The id a file has now, for callers holding it from before a move.
+  String currentId(String localId) => _newIds[localId] ?? localId;
+
+  /// Ids of all files moved by the app (as far as the journal goes back).
+  Future<Set<String>> movedIds() async => {
+    for (final batch in await getJournal()) ...batch.sources.keys,
+  };
+
+  /// `Android/media/<app>/…` belongs to that app: nothing can be moved back
+  /// there, so an album of the same name in Pictures stands in for it.
+  static String _writableFolder(String path) {
+    if (!path.toLowerCase().startsWith("android/")) return path;
+    final name = path.split("/").lastWhere((part) => part.isNotEmpty);
+    return "Pictures/$name/";
+  }
 
   Future<List<MemeMoveBatch>> getJournal() async {
     final raw = (await SharedPreferences.getInstance()).getString(_kJournal);
@@ -95,7 +127,7 @@ class MemeMoveService {
       final paths = await _relativePaths(memberIds.take(5).toList());
       final path = paths.values.whereType<String>().firstOrNull;
       if (path != null && path.isNotEmpty) {
-        return path.endsWith("/") ? path : "$path/";
+        return _writableFolder(path.endsWith("/") ? path : "$path/");
       }
     }
     final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), "_").trim();
@@ -150,25 +182,26 @@ class MemeMoveService {
 
     final sources = await _relativePaths(ids);
     final moved = await _move(ids, relativePath);
-    final movedIds = [
-      for (final id in ids)
-        if (moved[id] == true) id,
-    ];
+    // Keyed by the id the file has now.
+    final origins = {
+      for (final entry in moved.entries)
+        entry.value: _writableFolder(sources[entry.key] ?? "Pictures/"),
+    };
     MemeMoveBatch? batch;
-    if (movedIds.isNotEmpty) {
+    if (origins.isNotEmpty) {
       batch = MemeMoveBatch(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         time: DateTime.now(),
         target: relativePath,
-        sources: {for (final id in movedIds) id: sources[id] ?? "Pictures/"},
+        sources: origins,
       );
       await _saveJournal([batch, ...await getJournal()]);
     }
     _logger.info(
-      "Moved ${movedIds.length} of ${ids.length} files to $relativePath",
+      "Moved ${moved.length} of ${ids.length} files to $relativePath",
     );
     _refreshGallery();
-    return MemeMoveResult(movedIds.length, ids.length - movedIds.length, batch);
+    return MemeMoveResult(moved.length, ids.length - moved.length, batch);
   }
 
   /// Moves the files of [batchId] back to their original folders.
@@ -183,7 +216,7 @@ class MemeMoveService {
     final restored = <String>{};
     for (final entry in byFolder.entries) {
       final result = await _move(entry.value, entry.key);
-      restored.addAll(result.entries.where((e) => e.value).map((e) => e.key));
+      restored.addAll(result.keys);
     }
     final remaining = Map.of(batch.sources)
       ..removeWhere((id, _) => restored.contains(id));
@@ -223,7 +256,9 @@ class MemeMoveService {
               id: "n${move["time"]}_${move["id"]}",
               time: DateTime.fromMillisecondsSinceEpoch(move["time"] as int),
               target: move["to"] as String,
-              sources: {move["id"] as String: move["from"] as String},
+              sources: {
+                move["id"] as String: _writableFolder(move["from"] as String),
+              },
             ),
         ]..sort((a, b) => b.time.compareTo(a.time));
         await _saveJournal([...batches, ...await getJournal()]);
@@ -268,6 +303,22 @@ class MemeMoveService {
   Future<void> openAutostartSettings() =>
       _channel.invokeMethod("openAutostartSettings");
 
+  /// Those of [ids] that exist and are not in an album called [folder].
+  Future<Set<String>> idsOutside(String folder, List<String> ids) async {
+    if (ids.isEmpty) return {};
+    final inside = "/${folder.toLowerCase()}";
+    final paths = await _relativePaths(ids);
+    return {
+      for (final entry in paths.entries)
+        if (entry.value case final path?)
+          if (!"/$path"
+              .toLowerCase()
+              .replaceFirst(RegExp(r"/+$"), "")
+              .endsWith(inside))
+            entry.key,
+    };
+  }
+
   Future<Map<String, String?>> _relativePaths(List<String> ids) async {
     final result = await _channel.invokeMapMethod<String, String?>(
       "relativePaths",
@@ -276,12 +327,31 @@ class MemeMoveService {
     return result ?? {};
   }
 
-  Future<Map<String, bool>> _move(List<String> ids, String relativePath) async {
-    final result = await _channel.invokeMapMethod<String, bool>("move", {
+  /// Returns the files that were moved: old id -> id they have now.
+  Future<Map<String, String>> _move(
+    List<String> ids,
+    String relativePath,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, String?>("move", {
       "ids": ids,
       "relativePath": relativePath,
     });
-    return result ?? {};
+    final moved = <String, String>{
+      for (final entry in (result ?? const <String, String?>{}).entries)
+        if (entry.value != null) entry.key: entry.value!,
+    };
+    final changed = Map.of(moved)..removeWhere((from, to) => from == to);
+    if (changed.isNotEmpty) {
+      _newIds.addAll(changed);
+      await OfflineFilesDB.instance.replaceLocalIds(changed);
+      await MemeRatingService.instance.replaceIds(changed);
+      await MemeClassifierService.instance.replaceIds(changed);
+    }
+    MemeRatingService.instance.noteMoved(
+      moved.values,
+      toMemes: relativePath.toLowerCase() == memesRelativePath.toLowerCase(),
+    );
+    return moved;
   }
 
   void _refreshGallery() {

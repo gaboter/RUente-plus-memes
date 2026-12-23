@@ -10,6 +10,7 @@ import "package:photos/models/file/file.dart";
 import "package:photos/services/folders/clip_scoring.dart";
 import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/services/machine_learning/semantic_search/semantic_search_service.dart";
+import "package:photos/services/memes/meme_move_service.dart";
 import "package:photos/services/search_service.dart";
 import "package:photos/src/rust/api/ml_db_api.dart" as rust;
 import "package:shared_preferences/shared_preferences.dart";
@@ -74,7 +75,7 @@ class FolderClassifierService {
   Future<void> resetTraining(String folder) async {
     final prefs = await _prefs;
     await prefs.remove(_k(folder, "labels"));
-    await prefs.remove(_k(folder, "model"));
+    await prefs.remove(_k(folder, "model_v2"));
   }
 
   static List<String> splitPrompt(String prompt) => prompt
@@ -92,8 +93,9 @@ class FolderClassifierService {
   }) async {
     final minScore = threshold ?? await getThreshold(folder);
     final signals = await _signals(folder);
-    final model = await _loadModel(folder);
     final labels = await _labels(folder);
+    final model =
+        await _loadModel(folder) ?? await _train(folder, labels, signals);
 
     final queries = <rust.ClipQuery>[
       for (final v in [...signals.prompts, ...signals.centroids])
@@ -150,11 +152,15 @@ class FolderClassifierService {
       for (final file in files)
         if (file.localID != null) file.localID!: file,
     };
+    final moved = await MemeMoveService.instance.movedIds();
     final candidates = <FolderCandidate>[];
     scores.forEach((intId, score) {
       final localId = localIds[intId];
-      // Already answered (moved in, or unticked before): never offer again.
-      if (localId == null || labels.containsKey(localId)) return;
+      if (localId == null) return;
+      // Unticked before, or moved in before: never offer again. A ticked
+      // photo that Android did not move is still offered.
+      final label = labels[localId];
+      if (label == false || (label == true && moved.contains(localId))) return;
       if (signals.members.contains(localId)) return;
       final file = byLocalId[localId];
       if (file == null) return;
@@ -166,25 +172,24 @@ class FolderClassifierService {
     return candidates;
   }
 
-  /// Stores ticked / unticked answers and retrains the folder's model.
+  /// Stores ticked / unticked answers for the album's classifier.
   Future<void> recordFeedback(
     String folder, {
     Iterable<EnteFile> yes = const [],
     Iterable<EnteFile> no = const [],
   }) async {
+    final mover = MemeMoveService.instance;
     final labels = await _labels(folder);
     for (final f in yes) {
-      if (f.localID != null) labels[f.localID!] = true;
+      if (f.localID != null) labels[mover.currentId(f.localID!)] = true;
     }
     for (final f in no) {
-      if (f.localID != null) labels[f.localID!] = false;
+      if (f.localID != null) labels[mover.currentId(f.localID!)] = false;
     }
-    await (await _prefs).setString(_k(folder, "labels"), jsonEncode(labels));
-    try {
-      await _retrain(folder, labels);
-    } catch (e, s) {
-      _logger.warning("Retraining $folder failed", e, s);
-    }
+    final prefs = await _prefs;
+    await prefs.setString(_k(folder, "labels"), jsonEncode(labels));
+    // Trained again the next time the album collects.
+    await prefs.remove(_k(folder, "model_v2"));
   }
 
   /// After an indexing pass: looks for new matches in folders with
@@ -218,17 +223,23 @@ class FolderClassifierService {
   }
 
   Future<ClipLogisticModel?> _loadModel(String folder) async {
-    final raw = (await _prefs).getString(_k(folder, "model"));
+    final raw = (await _prefs).getString(_k(folder, "model_v2"));
     if (raw == null) return null;
     return ClipLogisticModel.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
 
-  Future<void> _retrain(String folder, Map<String, bool> labels) async {
+  Future<ClipLogisticModel?> _train(
+    String folder,
+    Map<String, bool> labels,
+    _FolderSignals signals,
+  ) async {
+    if (!labels.containsValue(true) || !labels.containsValue(false)) {
+      return null;
+    }
     final intIds = await OfflineFilesDB.instance.getLocalIntIdsForLocalIds(
       labels.keys,
     );
-    if (intIds.isEmpty) return;
-    final signals = await _signals(folder);
+    if (intIds.isEmpty) return null;
     final store = await _mlDataDB.store;
     final embeddings = await store.getClipEmbeddings(
       fileIds: Int64List.fromList(intIds.values.toList()),
@@ -244,13 +255,14 @@ class FolderClassifierService {
       xs.add(ClipLogisticModel.features(x, signals.baseScoreOf(x)));
       ys.add(label ? 1.0 : 0.0);
     }
-    if (!ys.contains(1.0) || !ys.contains(0.0)) return;
-    final model = ClipLogisticModel.train(xs, ys)..sampleCount = ys.length;
+    if (!ys.contains(1.0) || !ys.contains(0.0)) return null;
+    final model = await ClipLogisticModel.trainInBackground(xs, ys);
     await (await _prefs).setString(
-      _k(folder, "model"),
+      _k(folder, "model_v2"),
       jsonEncode(model.toJson()),
     );
     _logger.info("Trained $folder classifier on ${ys.length} answers");
+    return model;
   }
 
   Future<_FolderSignals> _signals(String folder) async {

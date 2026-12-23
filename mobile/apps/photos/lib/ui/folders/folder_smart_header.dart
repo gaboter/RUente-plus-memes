@@ -8,7 +8,6 @@ import "package:photos/ui/folders/folder_collect_page.dart";
 import "package:photos/ui/folders/folder_emoji_icon.dart";
 import "package:photos/ui/folders/folder_settings_sheet.dart";
 import "package:photos/ui/folders/magic_collect_button.dart";
-import "package:photos/ui/memes/meme_preview_page.dart";
 
 /// Compact strip at the top of a folder: its icon, what it collects, and
 /// the Collect / settings buttons.
@@ -28,16 +27,13 @@ class FolderSmartHeader extends StatelessWidget {
       valueListenable: FolderStyleService.instance.revision,
       builder: (context, _, _) {
         final style = FolderStyleService.instance.styleOf(folderName);
-        if (!_isMemes && style?.aiEnabled != true) {
-          // Settings live in the ⋮ menu; no strip for plain albums.
+        if (_isMemes || style?.aiEnabled != true) {
+          // Settings live in the ⋮ menu; no strip for plain albums. The
+          // memes album has its rating tabs there and collects from settings.
           return const SizedBox.shrink();
         }
         final prompt = style?.prompt ?? "";
-        final description = _isMemes
-            ? strings.memesTitle
-            : prompt.isNotEmpty
-            ? prompt
-            : strings.folderNoPrompt;
+        final description = prompt.isNotEmpty ? prompt : strings.folderNoPrompt;
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
           child: Container(
@@ -66,7 +62,7 @@ class FolderSmartHeader extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyles.mini.copyWith(
-                        color: prompt.isEmpty && !_isMemes
+                        color: prompt.isEmpty
                             ? colors.textLight
                             : colors.textBase,
                       ),
@@ -94,8 +90,6 @@ class FolderSmartHeader extends StatelessWidget {
   Future<void> _openSettings(BuildContext context) =>
       showFolderSettingsSheet(context, folderName: folderName);
 
-  Future<void> _collect(BuildContext context) => routeToPage(
-    context,
-    _isMemes ? const MemePreviewPage() : FolderCollectPage(folderName),
-  );
+  Future<void> _collect(BuildContext context) =>
+      routeToPage(context, FolderCollectPage(folderName));
 }

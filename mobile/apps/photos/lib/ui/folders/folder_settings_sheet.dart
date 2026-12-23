@@ -5,6 +5,8 @@ import "package:photos/services/folders/folder_classifier_service.dart";
 import "package:photos/services/folders/folder_style_service.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/ui/folders/folder_emoji_icon.dart";
+import "package:photos/ui/folders/magic_collect_button.dart";
+import "package:photos/ui/memes/meme_preview_page.dart";
 
 /// Edits a folder's emoji, colour and collecting prompt. With [folderName]
 /// null it creates a new (still empty) folder and returns its name.
@@ -126,6 +128,15 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
       await service.setPinned(widget.folderName!, _pinned);
       if (mounted) Navigator.of(context).pop(widget.folderName);
     }
+  }
+
+  /// Keeps the edits, closes the sheet and opens the found memes.
+  Future<void> _collectMemes() async {
+    final navigator = Navigator.of(context);
+    await _save();
+    await navigator.push(
+      MaterialPageRoute<void>(builder: (_) => const MemePreviewPage()),
+    );
   }
 
   @override
@@ -314,6 +325,16 @@ class _FolderSettingsSheetState extends State<_FolderSettingsSheet> {
                       value: _pinned,
                       onChanged: (v) => setState(() => _pinned = v),
                     ),
+                    if (_isMemes) ...[
+                      const SizedBox(height: 12),
+                      Center(
+                        child: MagicCollectButton(
+                          label: strings.memesFind,
+                          onTap: _collectMemes,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     if (!_isMemes) ...[
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,

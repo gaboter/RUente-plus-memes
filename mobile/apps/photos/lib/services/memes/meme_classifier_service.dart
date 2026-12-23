@@ -10,6 +10,7 @@ import "package:photos/models/file/file.dart";
 import "package:photos/models/file/file_type.dart";
 import "package:photos/services/folders/clip_scoring.dart";
 import "package:photos/services/machine_learning/semantic_search/semantic_search_service.dart";
+import "package:photos/services/memes/meme_move_service.dart";
 import "package:photos/services/search_service.dart";
 import "package:photos/src/rust/api/ml_db_api.dart" as rust;
 import "package:shared_preferences/shared_preferences.dart";
@@ -27,9 +28,10 @@ class MemeCandidate {
 /// Scores photos as memes from their CLIP embeddings.
 ///
 /// The score blends a zero-shot classifier (meme vs. non-meme prompts in
-/// Russian and English) with a logistic regression trained on the user's own
-/// "meme" / "not a meme" answers. The regression weight grows with the number
-/// of answers: `a = n / (n + 40)`. Everything stays on the device.
+/// Russian and English) with a logistic regression trained on the memes
+/// album, the user's "not a meme" answers and a sample of camera photos. The
+/// regression weight grows with the number n of "not a meme" answers:
+/// `a = n / (n + 40)`, at most 0.7. Everything stays on the device.
 class MemeClassifierService {
   MemeClassifierService._();
 
@@ -64,11 +66,14 @@ class MemeClassifierService {
   static const defaultThreshold = 0.5;
   static const _logitScale = 100.0;
   static const _blendPrior = 40.0;
+  static const _maxPersonalWeight = 0.7;
+  static const _maxAlbumExamples = 800;
+  static const _maxCameraExamples = 400;
 
   static const _kThreshold = "memes.threshold";
   static const _kAutoAfterIndexing = "memes.auto_after_indexing";
   static const _kLabels = "memes.labels";
-  static const _kModel = "memes.model";
+  static const _kModel = "memes.model_v2";
   static const _kLastAutoRun = "memes.last_auto_run";
   static const _kNotifiedIds = "memes.notified_ids";
 
@@ -108,13 +113,16 @@ class MemeClassifierService {
     return ClipLogisticModel.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
 
-  /// Returns photos that look like memes, best first, excluding photos that
-  /// are already in the memes folder and photos the user marked as not memes.
+  /// Returns photos that look like memes, best first. Left out: photos in
+  /// the memes album, photos the user marked as not memes, and memes that
+  /// were moved before (the user may have put them elsewhere since). Memes
+  /// the user confirmed but Android did not move are always offered again.
   Future<List<MemeCandidate>> findMemes({double? threshold}) async {
     final minScore = threshold ?? await getThreshold();
     final scores = await _scoreAllFiles();
     if (scores.isEmpty) return [];
     final labels = await getLabels();
+    final moved = await MemeMoveService.instance.movedIds();
 
     final localIds = await OfflineFilesDB.instance.getLocalIdsForIntIds(
       scores.keys,
@@ -125,41 +133,60 @@ class MemeClassifierService {
         if (file.localID != null) file.localID!: file,
     };
 
-    // Files already in the memes folder, read from the MediaStore bucket
-    // mapping (the file's cached folder name can lag behind a move).
     final inMemes = await localIdsInDeviceFolder(kMemesFolderName);
 
-    final candidates = <MemeCandidate>[];
+    var candidates = <MemeCandidate>[];
     scores.forEach((intId, score) {
-      if (score < minScore) return;
       final localId = localIds[intId];
-      // Already answered (moved in, or unticked before): never offer again.
-      if (localId == null || labels.containsKey(localId)) return;
-      if (inMemes.contains(localId)) return;
+      if (localId == null || inMemes.contains(localId)) return;
+      final label = labels[localId];
+      if (label == false || (label == true && moved.contains(localId))) return;
+      if (label == null && score < minScore) return;
       final file = localIdToFile[localId];
       if (file == null || file.fileType != FileType.image) return;
-      if (file.deviceFolder?.toLowerCase() == "memes") return;
-      candidates.add(MemeCandidate(file, score));
+      candidates.add(MemeCandidate(file, label == true ? 1 : score));
     });
+    // The gallery database lags behind moves; MediaStore knows for sure.
+    final stillElsewhere = await MemeMoveService.instance.idsOutside(
+      kMemesFolderName,
+      [for (final c in candidates) c.file.localID!],
+    );
+    candidates = candidates
+        .where((c) => stillElsewhere.contains(c.file.localID))
+        .toList();
     candidates.sort((a, b) => b.score.compareTo(a.score));
-    _logger.info("Found ${candidates.length} meme candidates");
+    _logger.info(
+      "Found ${candidates.length} meme candidates among ${scores.length} "
+      "indexed photos",
+    );
     return candidates;
   }
 
-  /// Stores the user's answers and retrains the personal classifier.
+  /// Stores the user's answers; the personal classifier is retrained on them
+  /// the next time memes are collected.
   Future<void> recordFeedback({
     Iterable<EnteFile> memes = const [],
     Iterable<EnteFile> notMemes = const [],
-  }) async {
+  }) {
+    final mover = MemeMoveService.instance;
+    return addLabels({
+      for (final file in memes)
+        if (file.localID != null) mover.currentId(file.localID!): true,
+      for (final file in notMemes)
+        if (file.localID != null) mover.currentId(file.localID!): false,
+    });
+  }
+
+  Future<void> replaceIds(Map<String, String> newIds) async {
     final labels = await getLabels();
-    for (final file in memes) {
-      if (file.localID != null) labels[file.localID!] = true;
-    }
-    for (final file in notMemes) {
-      if (file.localID != null) labels[file.localID!] = false;
-    }
-    await _saveLabels(labels);
-    await retrain();
+    var changed = false;
+    newIds.forEach((from, to) {
+      final label = labels.remove(from);
+      if (label == null) return;
+      labels[to] = label;
+      changed = true;
+    });
+    if (changed) await _saveLabels(labels);
   }
 
   /// Adds answers keyed by MediaStore id (from the notification shade).
@@ -168,11 +195,7 @@ class MemeClassifierService {
     final labels = await getLabels()
       ..addAll(answers);
     await _saveLabels(labels);
-    try {
-      await retrain();
-    } catch (e, s) {
-      _logger.warning("Retraining after imported answers failed", e, s);
-    }
+    await (await _prefs).remove(_kModel);
   }
 
   /// Forgets all answers and the personal classifier.
@@ -182,38 +205,68 @@ class MemeClassifierService {
     await prefs.remove(_kModel);
   }
 
-  /// Trains the logistic regression on the stored answers (needs at least
-  /// one meme and one non-meme).
-  Future<void> retrain() async {
+  /// Trains the personal classifier. The same data always gives the same
+  /// model, so repeated searches agree with each other.
+  Future<ClipLogisticModel?> _trainModel(_PromptEmbeddings prompts) async {
     final labels = await getLabels();
+    final album = await localIdsInDeviceFolder(kMemesFolderName);
+    final camera = await localIdsInDeviceFolder("Camera");
+    final examples = <String, bool>{
+      for (final id in _sample(
+        camera.where((id) => !album.contains(id)),
+        _maxCameraExamples,
+      ))
+        id: false,
+      for (final id in _sample(album, _maxAlbumExamples)) id: true,
+      for (final entry in labels.entries)
+        // The album is already sampled; an answer about a photo in it only
+        // repeats that.
+        if (!album.contains(entry.key)) entry.key: entry.value,
+    };
     final intIds = await OfflineFilesDB.instance.getLocalIntIdsForLocalIds(
-      labels.keys,
+      examples.keys,
     );
-    if (intIds.isEmpty) return;
+    if (intIds.isEmpty) return null;
     final store = await _mlDataDB.store;
     final embeddings = await store.getClipEmbeddings(
       fileIds: Int64List.fromList(intIds.values.toList()),
     );
     final intToLocal = {for (final e in intIds.entries) e.value: e.key};
-    final prompts = await _promptEmbeddings();
 
     final xs = <List<double>>[];
     final ys = <double>[];
+    var rejected = 0;
     for (final embedding in embeddings) {
       final localId = intToLocal[embedding.fileId.toInt()];
-      final label = localId != null ? labels[localId] : null;
+      final label = localId != null ? examples[localId] : null;
       if (label == null) continue;
       final x = normalizedVector(embedding.embedding);
       xs.add(ClipLogisticModel.features(x, _zeroShot(x, prompts)));
       ys.add(label ? 1.0 : 0.0);
+      if (labels[localId] == false) rejected++;
     }
     if (!ys.contains(1.0) || !ys.contains(0.0)) {
-      _logger.info("Not enough answers to train yet (${ys.length})");
-      return;
+      _logger.info("Not enough examples to train yet (${ys.length})");
+      return null;
     }
-    final model = ClipLogisticModel.train(xs, ys)..sampleCount = ys.length;
+    final model = await ClipLogisticModel.trainInBackground(xs, ys);
+    model.sampleCount = rejected;
     await (await _prefs).setString(_kModel, jsonEncode(model.toJson()));
-    _logger.info("Trained meme classifier on ${ys.length} answers");
+    _logger.info(
+      "Trained meme classifier on ${ys.length} photos, $rejected rejected",
+    );
+    return model;
+  }
+
+  /// Up to [count] of [ids], evenly spread over time (ids grow with time).
+  static List<String> _sample(Iterable<String> ids, int count) {
+    final sorted = ids.toList()
+      ..sort((a, b) {
+        final byLength = a.length.compareTo(b.length);
+        return byLength != 0 ? byLength : a.compareTo(b);
+      });
+    if (sorted.length <= count) return sorted;
+    return [for (var i = 0; i < count; i++) sorted[i * sorted.length ~/ count]];
   }
 
   /// Runs after an indexing pass when the user enabled automatic detection.
@@ -242,7 +295,7 @@ class MemeClassifierService {
 
   Future<Map<int, double>> _scoreAllFiles() async {
     final prompts = await _promptEmbeddings();
-    final model = await _loadModel();
+    final model = await _loadModel() ?? await _trainModel(prompts);
     final queries = <rust.ClipQuery>[
       for (final p in [...prompts.positive, ...prompts.negative])
         rust.ClipQuery(
@@ -271,7 +324,10 @@ class MemeClassifierService {
     final negCount = prompts.negative.length;
     final blend = model == null
         ? 0.0
-        : model.sampleCount / (model.sampleCount + _blendPrior);
+        : math.min(
+            _maxPersonalWeight,
+            model.sampleCount / (model.sampleCount + _blendPrior),
+          );
     return perFile.map((fileId, sims) {
       final zeroShot = _zeroShotFromSims(
         sims.sublist(0, posCount),

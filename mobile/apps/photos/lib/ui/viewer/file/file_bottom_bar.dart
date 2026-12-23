@@ -18,6 +18,7 @@ import "package:photos/models/selected_files.dart";
 import 'package:photos/module/metadata/panorama.dart';
 import "package:photos/service_locator.dart";
 import "package:photos/services/collections_service.dart";
+import "package:photos/services/memes/meme_rating_service.dart";
 import "package:photos/states/detail_page_state.dart";
 import "package:photos/ui/actions/collection/collection_sharing_actions.dart";
 import "package:photos/ui/actions/file/file_actions.dart";
@@ -55,6 +56,9 @@ class FileBottomBarState extends State<FileBottomBar> {
   bool isGuestView = false;
   late final StreamSubscription<GuestViewEvent> _guestViewEventSubscription;
   int? lastFileGenID;
+  // Decides whether the row has a rating button at all: a hidden one would
+  // still take its share of the space.
+  late bool _isMeme = MemeRatingService.instance.isMemeCached(widget.file);
 
   @override
   void initState() {
@@ -66,11 +70,32 @@ class FileBottomBarState extends State<FileBottomBar> {
         isGuestView = event.isGuestView;
       });
     });
+    if (isLocalGalleryMode) {
+      MemeRatingService.instance.revision.addListener(_checkMeme);
+      _checkMeme();
+    }
+  }
+
+  @override
+  void didUpdateWidget(FileBottomBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (isLocalGalleryMode && oldWidget.file.localID != widget.file.localID) {
+      _isMeme = MemeRatingService.instance.isMemeCached(widget.file);
+      _checkMeme();
+    }
+  }
+
+  Future<void> _checkMeme() async {
+    final file = widget.file;
+    final isMeme = await MemeRatingService.instance.isMeme(file);
+    if (!mounted || widget.file.localID != file.localID) return;
+    if (isMeme != _isMeme) setState(() => _isMeme = isMeme);
   }
 
   @override
   void dispose() {
     _guestViewEventSubscription.cancel();
+    MemeRatingService.instance.revision.removeListener(_checkMeme);
     super.dispose();
   }
 
@@ -168,7 +193,7 @@ class FileBottomBarState extends State<FileBottomBar> {
       );
 
       if (isLocalGalleryMode && widget.file.localID != null) {
-        children.add(MemeRatingButton(widget.file));
+        if (_isMeme) children.add(MemeRatingButton(widget.file));
         children.add(
           Tooltip(
             message: context.strings.albumMoveTo,

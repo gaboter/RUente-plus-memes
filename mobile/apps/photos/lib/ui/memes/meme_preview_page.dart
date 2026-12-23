@@ -2,6 +2,7 @@ import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:logging/logging.dart";
+import "package:photos/models/file/file.dart";
 import "package:photos/services/machine_learning/ml_exceptions.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/services/memes/meme_move_service.dart";
@@ -22,6 +23,7 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
   List<MemeCandidate>? _candidates;
   final Set<int> _unchecked = {};
   bool _needsModels = false;
+  bool _failed = false;
   bool _isMoving = false;
 
   @override
@@ -39,7 +41,7 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
       if (mounted) setState(() => _needsModels = true);
     } catch (e, s) {
       _logger.severe("Failed to find memes", e, s);
-      if (mounted) setState(() => _candidates = const []);
+      if (mounted) setState(() => _failed = true);
     }
   }
 
@@ -57,12 +59,16 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
     final messenger = ScaffoldMessenger.of(context);
     final strings = context.strings;
     try {
-      await MemeClassifierService.instance.recordFeedback(
-        memes: selected.map((c) => c.file),
-        notMemes: rejected.map((c) => c.file),
-      );
       final result = await MemeMoveService.instance.moveToMemes(
         selected.map((c) => c.file).toList(),
+      );
+      await MemeClassifierService.instance.recordFeedback(
+        memes: result.movedOf(selected.map((c) => c.file)),
+        // Nothing moved: the user backed out, so the unticked ones are not
+        // an answer either.
+        notMemes: result.moved > 0
+            ? rejected.map((c) => c.file)
+            : const <EnteFile>[],
       );
       final batch = result.batch;
       messenger.showSnackBar(
@@ -133,6 +139,7 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
     if (_needsModels) {
       return _message(strings.memesNeedIndexing);
     }
+    if (_failed) return _message(strings.somethingWentWrong);
     final candidates = _candidates;
     if (candidates == null) {
       return const Center(child: CircularProgressIndicator());

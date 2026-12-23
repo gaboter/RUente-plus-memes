@@ -41,7 +41,6 @@ import 'package:photos/ui/components/models/button_type.dart';
 import "package:photos/ui/folders/album_actions.dart";
 import "package:photos/ui/folders/folder_settings_sheet.dart";
 import "package:photos/ui/memes/meme_rating_page.dart";
-import "package:photos/ui/memes/memes_by_rating_page.dart";
 import 'package:photos/ui/notification/toast.dart';
 import 'package:photos/ui/tools/free_space_page.dart';
 import "package:photos/ui/viewer/album_slideshow/album_slideshow.dart";
@@ -253,7 +252,6 @@ enum AlbumPopupAction {
   deleteLocation,
   galleryGuestView,
   rateMemes,
-  memesByRating,
 }
 
 class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
@@ -661,11 +659,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
                   strings.memesRate,
                   const Icon(Icons.star_half_rounded, size: IconSizes.small),
                 ),
-                _menuOption(
-                  AlbumPopupAction.memesByRating,
-                  strings.memesByRating,
-                  const Icon(Icons.sort_rounded, size: IconSizes.small),
-                ),
               ],
               _slideshowMenuOption(strings),
               if (isLocalGalleryMode)
@@ -690,8 +683,6 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
                 );
               } else if (value == AlbumPopupAction.rateMemes) {
                 await routeToPage(context, const MemeRatingPage());
-              } else if (value == AlbumPopupAction.memesByRating) {
-                await routeToPage(context, const MemesByRatingPage());
               } else if (value == AlbumPopupAction.delete) {
                 final deleted = await deleteLocalAlbum(
                   context,

@@ -106,9 +106,14 @@ Future<bool> _moveInto(
   if (result.moved > 0) {
     // Moving by hand is a "yes" for the album's (or the memes) classifier.
     if (name.toLowerCase() == kMemesFolderName.toLowerCase()) {
-      await MemeClassifierService.instance.recordFeedback(memes: toMove);
+      await MemeClassifierService.instance.recordFeedback(
+        memes: result.movedOf(toMove),
+      );
     } else {
-      await FolderClassifierService.instance.recordFeedback(name, yes: toMove);
+      await FolderClassifierService.instance.recordFeedback(
+        name,
+        yes: result.movedOf(toMove),
+      );
     }
   }
   showAlbumMoveResult(

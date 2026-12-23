@@ -5447,16 +5447,12 @@
   "memesRateEmpty": "В альбоме мемов пока пусто",
   "memesRateBack": "Назад",
   "memesRating": "Оценка мема",
+  "memesTabEmpty": "Здесь пока пусто",
   "memesRatingNone": "Без оценки",
   "memesRatingRemove": "Убрать оценку",
-  "memesByRating": "Сортировка по оценке",
-  "memesBestFirst": "Сначала лучшие",
-  "memesWorstFirst": "Сначала худшие",
-  "memesRatingCount": "{count} шт.",
   "memesImportantChats": "Важные переговоры",
   "memesImportantShort": "Важное",
   "memesNotAMeme": "Это не мем",
   "memesRemovedFromMemes": "Убрано из мемов",
-  "memesSkip": "Пропустить",
   "memesDeletePicture": "Удалить с телефона"
 }

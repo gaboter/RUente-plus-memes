@@ -9,7 +9,8 @@ import "package:photos/ui/memes/meme_rating_colors.dart";
 import "package:photos/ui/memes/meme_rating_page.dart";
 
 /// Viewer bottom-bar button for pictures in the memes album: an empty star
-/// when unrated, the star with the number when rated. Hidden otherwise.
+/// when unrated, the star with the number when rated. The bar adds it only
+/// for memes.
 class MemeRatingButton extends StatefulWidget {
   final EnteFile file;
 
@@ -21,7 +22,6 @@ class MemeRatingButton extends StatefulWidget {
 
 class _MemeRatingButtonState extends State<MemeRatingButton> {
   final _service = MemeRatingService.instance;
-  bool _isMeme = false;
   int? _rating;
 
   @override
@@ -44,21 +44,13 @@ class _MemeRatingButtonState extends State<MemeRatingButton> {
   }
 
   Future<void> _refresh() async {
-    final isMeme = await _service.isMeme(widget.file);
-    final rating = isMeme
-        ? await _service.ratingOf(widget.file.localID!)
-        : null;
-    if (mounted) {
-      setState(() {
-        _isMeme = isMeme;
-        _rating = rating;
-      });
-    }
+    final id = widget.file.localID;
+    final rating = id == null ? null : await _service.ratingOf(id);
+    if (mounted && id == widget.file.localID) setState(() => _rating = rating);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_isMeme) return const SizedBox.shrink();
     final rating = _rating;
     return Tooltip(
       message: context.strings.memesRating,

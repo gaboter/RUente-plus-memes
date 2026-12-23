@@ -129,6 +129,19 @@ class OfflineFilesDB with SqlDbBase {
     return existing;
   }
 
+  /// A file got a new local id (copied and deleted instead of moved): keep
+  /// its int id, so embeddings and faces stay attached.
+  Future<void> replaceLocalIds(Map<String, String> newIds) async {
+    if (newIds.isEmpty) return;
+    final db = await asyncDB;
+    await db.executeBatch(
+      'UPDATE OR REPLACE $offlineFileKeyMapTable SET $offlineFileKeyLocalIdColumn = ? WHERE $offlineFileKeyLocalIdColumn = ?',
+      [
+        for (final entry in newIds.entries) [entry.value, entry.key],
+      ],
+    );
+  }
+
   Iterable<List<T>> _chunkSqlBindParams<T>(List<T> values) sync* {
     for (var i = 0; i < values.length; i += _maxSqlBindParamsPerQuery) {
       final end = i + _maxSqlBindParamsPerQuery;

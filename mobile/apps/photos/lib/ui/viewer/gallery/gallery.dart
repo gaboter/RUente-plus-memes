@@ -186,6 +186,8 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
   bool _needsAnotherFullReload = false;
   List<EnteFile> _allGalleryFiles = [];
   final _scrollController = ScrollController();
+  _LayoutScrollAnchor? _turnAnchor;
+  double? _offsetAfterTurn;
   final _headerKey = GlobalKey();
   final _footerKey = GlobalKey();
   final _headerHeightNotifier = ValueNotifier<double?>(null);
@@ -457,6 +459,38 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
     }
   }
 
+  /// Rows get another height when the screen turns, so the same offset would
+  /// show another date: stay at the photo that was on top instead.
+  void _updateGroupsForNewWidth() {
+    if (!_canRefreshGalleryLayout) {
+      _needsLayoutRefresh = true;
+      return;
+    }
+    // Two frames can ask for the same update.
+    if (galleryGroups?.widthAvailable == MediaQuery.sizeOf(context).width) {
+      return;
+    }
+    // Not scrolled since the last turn: reuse its anchor, so turning back
+    // returns to exactly the same place.
+    final offset = _scrollController.positions.length == 1
+        ? _scrollController.offset
+        : null;
+    final restored = _offsetAfterTurn;
+    final anchor =
+        offset != null && restored != null && (offset - restored).abs() < 1
+        ? _turnAnchor
+        : _captureLayoutScrollAnchor();
+    _turnAnchor = anchor;
+    _offsetAfterTurn = null;
+    final generation = ++_layoutChangeGeneration;
+    _updateGalleryGroups();
+    _restoreLayoutScrollAnchor(
+      anchor,
+      generation,
+      onRestored: (offset) => _offsetAfterTurn = offset,
+    );
+  }
+
   Future<void> _commitGridZoom(int columns, double scrollOffset) async {
     _committingGridZoom = true;
     final sourceFiles = _allGalleryFiles;
@@ -522,7 +556,11 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
     return (file: file, inHeader: inHeader, progress: progress);
   }
 
-  void _restoreLayoutScrollAnchor(_LayoutScrollAnchor? anchor, int generation) {
+  void _restoreLayoutScrollAnchor(
+    _LayoutScrollAnchor? anchor,
+    int generation, {
+    ValueChanged<double>? onRestored,
+  }) {
     if (anchor == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
@@ -556,6 +594,7 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
             _scrollController.position.maxScrollExtent,
           );
       _scrollController.jumpTo(targetOffset);
+      onRestored?.call(targetOffset);
     });
   }
 
@@ -1198,9 +1237,7 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
 
     if (groups.widthAvailable != widthAvailable) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _updateGalleryGroups();
-        }
+        if (mounted) _updateGroupsForNewWidth();
       });
     }
     if (appBarPinnedHeight > 0 &&

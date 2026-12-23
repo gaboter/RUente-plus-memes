@@ -5612,17 +5612,13 @@
   "memesRateEmpty": "The memes album is empty",
   "memesRateBack": "Previous",
   "memesRating": "Meme rating",
+  "memesTabEmpty": "Nothing here yet",
   "memesRatingNone": "Not rated",
   "memesRatingRemove": "Remove rating",
-  "memesByRating": "Sort by rating",
-  "memesBestFirst": "Best first",
-  "memesWorstFirst": "Worst first",
-  "memesRatingCount": "{count} memes",
   "@memesRatingCount": {"placeholders": {"count": {"type": "int"}}},
   "memesImportantChats": "Important chats",
   "memesImportantShort": "Chats",
   "memesNotAMeme": "Not a meme",
   "memesRemovedFromMemes": "Removed from memes",
-  "memesSkip": "Skip",
   "memesDeletePicture": "Delete from phone"
 }

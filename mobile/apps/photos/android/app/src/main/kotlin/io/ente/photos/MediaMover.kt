@@ -2,8 +2,6 @@ package io.ente.photos
 
 import android.app.Activity
 import android.app.RecoverableSecurityException
-import android.content.ContentUris
-import android.content.ContentValues
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -13,6 +11,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
+import io.ente.photos.memes.MediaStoreMove
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -139,17 +138,18 @@ class MediaMover(private val activity: FragmentActivity, messenger: BinaryMessen
 
     private fun move(ids: List<String>, target: String, result: MethodChannel.Result) {
         if (ids.isEmpty()) {
-            result.success(emptyMap<String, Boolean>())
+            result.success(emptyMap<String, String?>())
             return
         }
         val uris = ids.associateWith { uriFor(it) }
+        // Answers with the id each file has now, or null where it stayed put.
         val finish = { granted: Boolean ->
             if (!granted) {
-                result.success(ids.associateWith { false })
+                result.success(ids.associateWith { null })
             } else {
                 executor.execute {
                     val moved = uris.mapValues { (id, uri) -> update(id, uri, target) }
-                    activity.runOnUiThread { result.success(moved) }
+                    activity.runOnUiThread { deleteLeftovers(moved, result) }
                 }
             }
         }
@@ -177,16 +177,46 @@ class MediaMover(private val activity: FragmentActivity, messenger: BinaryMessen
         consentLauncher.launch(request)
     }
 
-    /** Returns true when the file now lives in [target]. Runs off the UI thread. */
-    private fun update(id: String, uri: Uri, target: String): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return legacyMove(id, target)
+    /** Copied files whose originals Android would not delete silently. */
+    private fun deleteLeftovers(
+        moved: Map<String, MediaStoreMove.Outcome?>,
+        result: MethodChannel.Result,
+    ) {
+        val leftovers = moved.values.mapNotNull { it?.leftover }
+        val finish = { deleted: Boolean ->
+            executor.execute {
+                val ids = moved.mapValues { (_, outcome) ->
+                    if (outcome?.leftover != null && !deleted) {
+                        MediaStoreMove.discard(activity, outcome.id)
+                        null
+                    } else {
+                        outcome?.id
+                    }
+                }
+                activity.runOnUiThread { result.success(ids) }
+            }
         }
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.RELATIVE_PATH, target)
+        if (leftovers.isEmpty()) {
+            finish(true)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val request = MediaStore.createDeleteRequest(activity.contentResolver, leftovers)
+                requestConsent(IntentSenderRequest.Builder(request.intentSender).build(), finish)
+            } catch (e: Exception) {
+                finish(false)
+            }
+        } else {
+            finish(false)
+        }
+    }
+
+    /** Where the file ended up, or null when it stayed. Runs off the UI thread. */
+    private fun update(id: String, uri: Uri, target: String): MediaStoreMove.Outcome? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return if (legacyMove(id, target)) MediaStoreMove.Outcome(id) else null
         }
         return try {
-            activity.contentResolver.update(uri, values, null, null) > 0
+            MediaStoreMove.move(activity, id, uri, target)
         } catch (e: SecurityException) {
             if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && e is RecoverableSecurityException) {
                 // Android 10 asks for consent one file at a time.
@@ -201,12 +231,17 @@ class MediaMover(private val activity: FragmentActivity, messenger: BinaryMessen
                     }
                 }
                 latch.await()
-                granted && activity.contentResolver.update(uri, values, null, null) > 0
+                if (!granted) return null
+                try {
+                    MediaStoreMove.move(activity, id, uri, target)
+                } catch (e: Exception) {
+                    null
+                }
             } else {
-                false
+                null
             }
         } catch (e: Exception) {
-            false
+            null
         }
     }
 
@@ -248,8 +283,7 @@ class MediaMover(private val activity: FragmentActivity, messenger: BinaryMessen
         null
     }
 
-    private fun uriFor(id: String): Uri =
-        ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toLong())
+    private fun uriFor(id: String): Uri = MediaStoreMove.uriFor(activity, id)
 
     companion object {
         const val CHANNEL = "gallerymem/media_mover"

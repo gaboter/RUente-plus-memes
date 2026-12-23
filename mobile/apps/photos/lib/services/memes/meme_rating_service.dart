@@ -11,12 +11,12 @@ import "package:photos/services/folders/clip_scoring.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
-/// The user's own 1–5 ratings of memes (no ML involved), kept on the
-/// device and keyed by MediaStore id. Only photos in the memes album are
-/// rated.
 /// Not a score: the "important chats" category, stored like a rating.
 const kMemeImportant = 6;
 
+/// The user's own 1–5 ratings of memes (no ML involved), kept on the
+/// device and keyed by MediaStore id. Only photos in the memes album are
+/// rated.
 class MemeRatingService {
   MemeRatingService._();
 
@@ -60,6 +60,28 @@ class MemeRatingService {
     );
     revision.value++;
   }
+
+  Future<void> replaceIds(Map<String, String> newIds) async {
+    final ratings = await _load();
+    for (final entry in newIds.entries) {
+      final rating = ratings[entry.key];
+      if (rating == null) continue;
+      await setRating(entry.key, null);
+      await setRating(entry.value, rating);
+    }
+  }
+
+  /// Applies a move at once, before the gallery sync notices it.
+  void noteMoved(Iterable<String> ids, {required bool toMemes}) {
+    final known = _memeIds;
+    if (known == null) return;
+    toMemes ? known.addAll(ids) : known.removeAll(ids);
+    _memeIdsAt = DateTime.now();
+    revision.value++;
+  }
+
+  /// The last known answer of [isMeme], without waiting.
+  bool isMemeCached(EnteFile file) => _memeIds?.contains(file.localID) ?? false;
 
   /// Whether [file] is in the memes album (cached for a few seconds).
   Future<bool> isMeme(EnteFile file) async {

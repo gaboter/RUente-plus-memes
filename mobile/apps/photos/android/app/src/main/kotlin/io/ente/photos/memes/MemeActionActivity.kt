@@ -3,7 +3,6 @@ package io.ente.photos.memes
 import android.app.Activity
 import android.app.RecoverableSecurityException
 import android.content.ContentUris
-import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -32,7 +31,22 @@ class MemeActionActivity : ComponentActivity() {
         if (result.resultCode == Activity.RESULT_OK) {
             moveInBackground()
         } else {
-            done(moved = false, cancelled = true)
+            done(null, cancelled = true)
+        }
+    }
+
+    /** A copy waiting for the user to allow deleting its original. */
+    private var copy: MediaStoreMove.Outcome? = null
+    private val deleteConsent = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        val outcome = copy
+        if (result.resultCode == Activity.RESULT_OK) {
+            done(outcome?.id)
+        } else {
+            val app = applicationContext
+            if (outcome != null) thread { MediaStoreMove.discard(app, outcome.id) }
+            done(null, cancelled = true)
         }
     }
 
@@ -52,7 +66,7 @@ class MemeActionActivity : ComponentActivity() {
                 val request = MediaStore.createWriteRequest(contentResolver, listOf(uriFor(id)))
                 consent.launch(IntentSenderRequest.Builder(request.intentSender).build())
             } catch (e: Exception) {
-                done(moved = false)
+                done(null)
             }
         } else {
             moveInBackground()
@@ -73,31 +87,39 @@ class MemeActionActivity : ComponentActivity() {
                 }
                 return@thread
             } catch (e: Exception) {
-                false
+                null
             }
-            runOnUiThread { done(moved) }
+            runOnUiThread { finishMove(moved) }
         }
     }
 
-    private fun update(id: String): Boolean {
+    private fun update(id: String): MediaStoreMove.Outcome? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return LegacyMove.move(this, id, MEMES_PATH)
+            return if (LegacyMove.move(this, id, MEMES_PATH)) MediaStoreMove.Outcome(id) else null
         }
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.RELATIVE_PATH, MEMES_PATH)
-        }
-        return contentResolver.update(uriFor(id), values, null, null) > 0
+        return MediaStoreMove.move(this, id, uriFor(id), MEMES_PATH)
     }
 
-    private fun done(moved: Boolean, cancelled: Boolean = false) {
-        val id = mediaId
-        if (id != null && moved) {
-            MemeInbox.addMove(this, id, sourceFolder.ifEmpty { "Pictures/" }, MEMES_PATH)
-            MemeInbox.addLabel(this, id, true)
+    private fun finishMove(outcome: MediaStoreMove.Outcome?) {
+        val leftover = outcome?.leftover
+        if (leftover == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            done(outcome?.id)
+            return
+        }
+        copy = outcome
+        val request = MediaStore.createDeleteRequest(contentResolver, listOf(leftover))
+        deleteConsent.launch(IntentSenderRequest.Builder(request.intentSender).build())
+    }
+
+    /** [movedId] is the picture's id after the move, null if it stayed. */
+    private fun done(movedId: String?, cancelled: Boolean = false) {
+        if (movedId != null) {
+            MemeInbox.addMove(this, movedId, sourceFolder.ifEmpty { "Pictures/" }, MEMES_PATH)
+            MemeInbox.addLabel(this, movedId, true)
             Toast.makeText(this, R.string.meme_inbox_moved, Toast.LENGTH_SHORT).show()
-        } else if (id != null && !cancelled) {
-            // Still a meme, even if the move failed; the app can move it later.
-            MemeInbox.addLabel(this, id, true)
+        } else if (!cancelled) {
+            // Still a meme, even if the move failed: "Collect" offers it.
+            mediaId?.let { MemeInbox.addLabel(this, it, true) }
             Toast.makeText(this, R.string.meme_inbox_move_failed, Toast.LENGTH_SHORT).show()
         }
         finish()

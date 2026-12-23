@@ -48,7 +48,9 @@ class _FolderCollectPageState extends State<FolderCollectPage> {
       }
     } catch (e, s) {
       _logger.severe("Failed to find candidates", e, s);
-      if (mounted) setState(() => _candidates = const []);
+      if (mounted) {
+        setState(() => _message = context.strings.somethingWentWrong);
+      }
     }
   }
 
@@ -70,16 +72,18 @@ class _FolderCollectPageState extends State<FolderCollectPage> {
     final strings = context.strings;
     final mover = MemeMoveService.instance;
     try {
-      await FolderClassifierService.instance.recordFeedback(
-        widget.folderName,
-        yes: selected,
-        no: rejected,
-      );
       final target = await mover.relativePathForFolder(
         widget.folderName,
         await localIdsInDeviceFolder(widget.folderName),
       );
       final result = await mover.moveToFolder(selected, target);
+      await FolderClassifierService.instance.recordFeedback(
+        widget.folderName,
+        yes: result.movedOf(selected),
+        // Nothing moved: the user backed out, so the unticked ones are not
+        // an answer either.
+        no: result.moved > 0 ? rejected : const [],
+      );
       final batch = result.batch;
       showAlbumMoveResult(
         messenger,

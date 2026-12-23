@@ -2731,9 +2731,9 @@
     "description": "Button label for showing additional delete options."
   },
   "mostFrequentlyUsed": "Часто используемые",
-  "mostRecent": "Самые последние",
+  "mostRecent": "Сначала новые",
   "mostRecentlyUsed": "Недавно используемые",
-  "mostRelevant": "Самые актуальные",
+  "mostRelevant": "Сначала самые подходящие",
   "mountains": "За холмами",
   "movedSuccessfullyTo": "Успешно перемещено в {albumName}",
   "@movedSuccessfullyTo": {

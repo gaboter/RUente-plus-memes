@@ -52,9 +52,7 @@ class MagicResultScreen extends StatefulWidget {
 
 class _MagicResultScreenState extends State<MagicResultScreen> {
   final _selectedFiles = SelectedFiles();
-  final _coverAppBarKey = GlobalKey();
   late final List<EnteFile> files;
-  late final String? _coverHeroTag;
   late final StreamSubscription<LocalPhotosUpdatedEvent> _filesUpdatedEvent;
   late final StreamSubscription<MagicSortChangeEvent> _magicSortChangeEvent;
   late final Logger _logger = Logger("_MagicResultScreenState");
@@ -68,7 +66,6 @@ class _MagicResultScreenState extends State<MagicResultScreen> {
   void initState() {
     super.initState();
     files = List.of(widget.files);
-    _coverHeroTag = files.isEmpty ? null : widget.heroTag + files.first.tag;
     _enableGrouping = widget.enableGrouping;
     fileIDToRelevantPos = getFileIDToRelevantPos();
     if (isLocalGalleryMode) {
@@ -189,9 +186,6 @@ class _MagicResultScreenState extends State<MagicResultScreen> {
       MagicResultScreen.appBarType,
       widget.name,
       _selectedFiles,
-      coverAppBarKey: _coverAppBarKey,
-      cover: files.firstOrNull,
-      coverHeroTag: _coverHeroTag,
       files: files,
       magicSortType: _enableGrouping
           ? MagicSortType.mostRecent

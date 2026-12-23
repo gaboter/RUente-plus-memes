@@ -41,11 +41,7 @@ class _SearchThumbnailWidgetState extends State<SearchThumbnailWidget> {
     final result = widget.searchResult;
     final isPerson =
         result is GenericSearchResult && result.type() == ResultType.faces;
-    final hasCover =
-        isLocation ||
-        isPerson ||
-        result?.type() == ResultType.magic ||
-        result?.type() == ResultType.imageText;
+    final hasCover = isLocation || isPerson;
     return Hero(
       tag: isPerson
           ? PersonFaceWidget.coverHeroTag(

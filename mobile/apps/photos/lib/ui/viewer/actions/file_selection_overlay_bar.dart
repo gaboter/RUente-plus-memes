@@ -23,6 +23,37 @@ import "package:photos/ui/viewer/gallery/state/inherited_search_filter_data.dart
 import "package:photos/ui/viewer/gallery/state/search_filter_data_provider.dart";
 import "package:photos/ui/viewer/gallery/state/selection_state.dart";
 
+/// Back clears the selection first, and closes the page when there is none.
+class SelectionBackHandler extends StatelessWidget {
+  final SelectedFiles selectedFiles;
+  final Widget child;
+
+  const SelectionBackHandler(
+    this.selectedFiles, {
+    required this.child,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      // canPop=false disables iOS's back gesture.
+      canPop: Platform.isIOS,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+
+        if (selectedFiles.files.isEmpty) {
+          Navigator.of(context).pop();
+          return;
+        }
+
+        selectedFiles.clearAll();
+      },
+      child: child,
+    );
+  }
+}
+
 class FileSelectionOverlayBar extends StatefulWidget {
   final GalleryType galleryType;
   final SelectedFiles selectedFiles;
@@ -31,6 +62,11 @@ class FileSelectionOverlayBar extends StatefulWidget {
   final PersonEntity? person;
   final String? clusterID;
 
+  /// Back clears the selection or closes the page. Must be false when a page
+  /// has several bars: each would answer the same press and close a route.
+  /// Such a page puts one [SelectionBackHandler] around them.
+  final bool handleBack;
+
   const FileSelectionOverlayBar(
     this.galleryType,
     this.selectedFiles, {
@@ -38,6 +74,7 @@ class FileSelectionOverlayBar extends StatefulWidget {
     this.backgroundColor,
     this.person,
     this.clusterID,
+    this.handleBack = true,
     super.key,
   });
 
@@ -113,23 +150,9 @@ class _FileSelectionOverlayBarState extends State<FileSelectionOverlayBar>
       '$runtimeType building with ${widget.selectedFiles.files.length}',
     );
 
-    return _galleryType == GalleryType.homepage
+    return _galleryType == GalleryType.homepage || !widget.handleBack
         ? _body()
-        : PopScope(
-            // canPop=false disables iOS's back gesture.
-            canPop: Platform.isIOS,
-            onPopInvokedWithResult: (didPop, _) {
-              if (didPop) return;
-
-              if (widget.selectedFiles.files.isEmpty) {
-                Navigator.of(context).pop();
-                return;
-              }
-
-              widget.selectedFiles.clearAll();
-            },
-            child: _body(),
-          );
+        : SelectionBackHandler(widget.selectedFiles, child: _body());
   }
 
   Widget _body() {

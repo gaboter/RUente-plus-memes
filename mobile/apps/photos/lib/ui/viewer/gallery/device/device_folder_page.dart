@@ -210,7 +210,9 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
     final l10n = context.strings;
     final memeTab = _memeTab;
     if (_isMemes) {
-      return memeTab == null ? const Scaffold() : _buildMemes(memeTab);
+      return memeTab == null
+          ? const Scaffold()
+          : SelectionBackHandler(_selectedFiles, child: _buildMemes(memeTab));
     }
     final appBar = GalleryAppBarWidget.sliverConfig(
       GalleryType.localFolder,
@@ -387,7 +389,11 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
                   ),
                 ),
               ),
-              FileSelectionOverlayBar(GalleryType.localFolder, _selectedFiles),
+              FileSelectionOverlayBar(
+                GalleryType.localFolder,
+                _selectedFiles,
+                handleBack: false,
+              ),
             ],
           ),
         ),

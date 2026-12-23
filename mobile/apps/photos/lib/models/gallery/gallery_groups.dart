@@ -256,7 +256,11 @@ class GalleryGroups {
       ? file.captureWallClock
       : phoneWallClock(file.creationTime!);
 
-  EnteFile? getFileAtScrollOffset(double scrollOffset) {
+  /// First file of the row at [scrollOffset], or its middle one.
+  EnteFile? getFileAtScrollOffset(
+    double scrollOffset, {
+    bool middleOfRow = false,
+  }) {
     if (_groupLayouts.isEmpty || !scrollOffset.isFinite) return null;
     final section = _groupLayouts.sectionForOffset(scrollOffset);
     if (section == null) return null;
@@ -269,7 +273,12 @@ class GalleryGroups {
     if (childIndex <= section.firstIndex) return files.first;
     final rowIndex = childIndex - section.bodyFirstIndex;
     final fileIndex = switch (section) {
-      FixedExtentSectionLayout() => rowIndex * crossAxisCount,
+      FixedExtentSectionLayout() =>
+        rowIndex * crossAxisCount + (middleOfRow ? crossAxisCount ~/ 2 : 0),
+      JustifiedSectionLayout() when middleOfRow =>
+        (section.rows[rowIndex].firstIndex +
+                section.rows[rowIndex].lastIndex) ~/
+            2,
       JustifiedSectionLayout() => section.rows[rowIndex].firstIndex,
       _ => 0,
     };

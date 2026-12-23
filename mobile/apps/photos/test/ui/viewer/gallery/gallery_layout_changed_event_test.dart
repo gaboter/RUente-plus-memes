@@ -194,6 +194,56 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
+  for (final layout in GalleryLayoutType.values) {
+    testWidgets("turning keeps the photo in the middle: ${layout.name}", (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 860);
+      addTearDown(tester.view.reset);
+      await localSettings.setPhotoGridSize(3);
+      await localSettings.setGalleryLayoutType(layout);
+      final key = GlobalKey<GalleryState>();
+      final files = List.generate(400, _justifiedTestFile);
+      await tester.pumpWidget(
+        _viewSizedGalleryHost(
+          Gallery(
+            key: key,
+            tagPrefix: "turn_${layout.name}",
+            initialFiles: files,
+            asyncLoader: (start, end, {limit, asc}) async =>
+                FileLoadResult(files, false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      position.jumpTo(3333);
+      await tester.pumpAndSettle();
+      final groups = key.currentState!.galleryGroups!;
+      final middle = groups.getFileAtScrollOffset(
+        3333 + 430,
+        middleOfRow: true,
+      )!;
+
+      tester.view.physicalSize = const Size(860, 400);
+      await tester.pumpAndSettle();
+      final row = key.currentState!.galleryGroups!.getGeometryOfFile(middle)!;
+      expect(key.currentState!.galleryGroups, isNot(same(groups)));
+      final centre = position.pixels + 200;
+      expect(centre, greaterThanOrEqualTo(row.rowOffset - 1));
+      expect(centre, lessThanOrEqualTo(row.rowOffset + row.rowExtent + 1));
+
+      tester.view.physicalSize = const Size(400, 860);
+      await tester.pumpAndSettle();
+      expect(position.pixels, closeTo(3333, 2));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 100));
+    });
+  }
+
   testWidgets("the gallery sheet toggle is reachable in landscape", (
     tester,
   ) async {

@@ -53,7 +53,14 @@ typedef GalleryLoader =
       bool? asc,
     });
 
-typedef _LayoutScrollAnchor = ({EnteFile file, bool inHeader, double progress});
+/// The place in the gallery to come back to after its layout changes: at the
+/// top of the visible part or, if [centered], in the middle of the screen.
+typedef _LayoutScrollAnchor = ({
+  EnteFile file,
+  bool inHeader,
+  double progress,
+  bool centered,
+});
 
 typedef FileSortOrderFn = FileSortOrder Function();
 
@@ -188,6 +195,8 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
   final _scrollController = ScrollController();
   _LayoutScrollAnchor? _turnAnchor;
   double? _offsetAfterTurn;
+  bool _turning = false;
+  double _appBarMaxExtent = 0;
   final _headerKey = GlobalKey();
   final _footerKey = GlobalKey();
   final _headerHeightNotifier = ValueNotifier<double?>(null);
@@ -460,8 +469,26 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
   }
 
   /// Rows get another height when the screen turns, so the same offset would
-  /// show another date: stay at the photo that was on top instead.
+  /// show another date: keep the photo in the middle of the screen there. Called
+  /// while building for the new width, when the scroll position still has the
+  /// height of the old one.
+  void _captureTurnAnchor() {
+    if (_turning) return;
+    _turning = true;
+    // Not scrolled since the last turn: reuse its anchor, so turning back
+    // returns to exactly the same place.
+    final offset = _scrollController.positions.length == 1
+        ? _scrollController.offset
+        : null;
+    final restored = _offsetAfterTurn;
+    if (offset == null || restored == null || (offset - restored).abs() >= 1) {
+      _turnAnchor = _captureLayoutScrollAnchor(centered: true);
+    }
+    _offsetAfterTurn = null;
+  }
+
   void _updateGroupsForNewWidth() {
+    _turning = false;
     if (!_canRefreshGalleryLayout) {
       _needsLayoutRefresh = true;
       return;
@@ -470,22 +497,10 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
     if (galleryGroups?.widthAvailable == MediaQuery.sizeOf(context).width) {
       return;
     }
-    // Not scrolled since the last turn: reuse its anchor, so turning back
-    // returns to exactly the same place.
-    final offset = _scrollController.positions.length == 1
-        ? _scrollController.offset
-        : null;
-    final restored = _offsetAfterTurn;
-    final anchor =
-        offset != null && restored != null && (offset - restored).abs() < 1
-        ? _turnAnchor
-        : _captureLayoutScrollAnchor();
-    _turnAnchor = anchor;
-    _offsetAfterTurn = null;
     final generation = ++_layoutChangeGeneration;
     _updateGalleryGroups();
     _restoreLayoutScrollAnchor(
-      anchor,
+      _turnAnchor,
       generation,
       onRestored: (offset) => _offsetAfterTurn = offset,
     );
@@ -530,17 +545,25 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
     }
   }
 
-  _LayoutScrollAnchor? _captureLayoutScrollAnchor() {
+  _LayoutScrollAnchor? _captureLayoutScrollAnchor({bool centered = false}) {
     final groups = galleryGroups;
     if (groups == null || _scrollController.positions.length != 1) return null;
     final appBarCollapseExtent =
         widget.appBar?.resolveGeometry(context).collapseExtent ?? 0;
     final sectionScrollOffset =
         _scrollController.offset - appBarCollapseExtent - _headerHeight;
-    if (sectionScrollOffset < 0) return null;
-    final anchorSectionOffset =
-        sectionScrollOffset + _pinnedGroupHeaderExtent(groups);
-    final file = groups.getFileAtScrollOffset(anchorSectionOffset);
+    if (!centered && sectionScrollOffset < 0) return null;
+    final anchorSectionOffset = centered
+        ? _scrollController.offset +
+              _scrollController.position.viewportDimension / 2 -
+              _appBarMaxExtent -
+              _headerHeight
+        : sectionScrollOffset + _pinnedGroupHeaderExtent(groups);
+    if (anchorSectionOffset < 0) return null;
+    final file = groups.getFileAtScrollOffset(
+      anchorSectionOffset,
+      middleOfRow: centered,
+    );
     if (file == null) return null;
     final geometry = groups.getGeometryOfFile(file);
     if (geometry == null) return null;
@@ -553,7 +576,12 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
     final progress = extent > 0 && extent.isFinite
         ? (offset / extent).clamp(0.0, 1.0).toDouble()
         : 0.0;
-    return (file: file, inHeader: inHeader, progress: progress);
+    return (
+      file: file,
+      inHeader: inHeader,
+      progress: progress,
+      centered: centered,
+    );
   }
 
   void _restoreLayoutScrollAnchor(
@@ -586,13 +614,19 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
       final sectionOffset =
           anchorSectionOffset - _pinnedGroupHeaderExtent(groups);
       final targetOffset =
-          _scrollOffsetForSectionOffset(
-            sectionOffset,
-            appBarCollapseExtent,
-          ).clamp(
-            _scrollController.position.minScrollExtent,
-            _scrollController.position.maxScrollExtent,
-          );
+          (anchor.centered
+                  ? anchorSectionOffset +
+                        _appBarMaxExtent +
+                        _headerHeight -
+                        _scrollController.position.viewportDimension / 2
+                  : _scrollOffsetForSectionOffset(
+                      sectionOffset,
+                      appBarCollapseExtent,
+                    ))
+              .clamp(
+                _scrollController.position.minScrollExtent,
+                _scrollController.position.maxScrollExtent,
+              );
       _scrollController.jumpTo(targetOffset);
       onRestored?.call(targetOffset);
     });
@@ -1235,7 +1269,11 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
       );
     }
 
-    if (groups.widthAvailable != widthAvailable) {
+    if (groups.widthAvailable == widthAvailable) {
+      _turning = false;
+      _appBarMaxExtent = appBarGeometry?.maxExtent ?? 0;
+    } else {
+      _captureTurnAnchor();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _updateGroupsForNewWidth();
       });

@@ -10,6 +10,7 @@ import "package:photos/module/download/file.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/services/memes/meme_move_service.dart";
 import "package:photos/services/memes/meme_rating_service.dart";
+import "package:photos/ui/common/light_system_buttons.dart";
 import "package:photos/ui/folders/app_snack_bar.dart";
 import "package:photos/ui/memes/meme_rating_colors.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
@@ -135,81 +136,87 @@ class _MemeRatingPageState extends State<MemeRatingPage> {
     final strings = context.strings;
     final queue = _queue;
     final done = queue != null && _index >= queue.length;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
+    return LightSystemButtons(
+      child: Scaffold(
         backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(strings.memesRate),
-        actions: [
-          if (queue != null && queue.isNotEmpty)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: Text(
-                  strings.memesRateProgress(
-                    done: _index.clamp(0, queue.length),
-                    total: queue.length,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          title: Text(strings.memesRate),
+          actions: [
+            if (queue != null && queue.isNotEmpty)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    strings.memesRateProgress(
+                      done: _index.clamp(0, queue.length),
+                      total: queue.length,
+                    ),
+                    style: const TextStyle(color: Colors.white70),
                   ),
-                  style: const TextStyle(color: Colors.white70),
                 ),
               ),
-            ),
-          IconButton(
-            tooltip: strings.memesRateBack,
-            onPressed: _index > 0 ? _back : null,
-            icon: const Icon(Icons.undo_rounded),
-            color: Colors.white,
-            disabledColor: Colors.white24,
-          ),
-          if (queue != null && !done)
             IconButton(
-              tooltip: strings.memesDeletePicture,
-              onPressed: _delete,
-              icon: const Icon(Icons.delete_outline_rounded),
+              tooltip: strings.memesRateBack,
+              onPressed: _index > 0 ? _back : null,
+              icon: const Icon(Icons.undo_rounded),
               color: Colors.white,
+              disabledColor: Colors.white24,
             ),
-        ],
-      ),
-      body: queue == null
-          ? const Center(child: CircularProgressIndicator())
-          : queue.isEmpty || done
-          ? _finished(context, queue.isEmpty && !_allRated)
-          : Column(
-              children: [
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 260),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) {
-                      final incoming =
-                          child.key == ValueKey(queue[_index].localID);
-                      final dx = (_forward ? 1.0 : -1.0) * (incoming ? 1 : -1);
-                      return SlideTransition(
-                        position: Tween(
-                          begin: Offset(dx * 0.35, 0),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: FadeTransition(opacity: animation, child: child),
-                      );
-                    },
-                    child: _MemeImage(
-                      queue[_index],
-                      key: ValueKey(queue[_index].localID),
+            if (queue != null && !done)
+              IconButton(
+                tooltip: strings.memesDeletePicture,
+                onPressed: _delete,
+                icon: const Icon(Icons.delete_outline_rounded),
+                color: Colors.white,
+              ),
+          ],
+        ),
+        body: queue == null
+            ? const Center(child: CircularProgressIndicator())
+            : queue.isEmpty || done
+            ? _finished(context, queue.isEmpty && !_allRated)
+            : Column(
+                children: [
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 260),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) {
+                        final incoming =
+                            child.key == ValueKey(queue[_index].localID);
+                        final dx =
+                            (_forward ? 1.0 : -1.0) * (incoming ? 1 : -1);
+                        return SlideTransition(
+                          position: Tween(
+                            begin: Offset(dx * 0.35, 0),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: _MemeImage(
+                        queue[_index],
+                        key: ValueKey(queue[_index].localID),
+                      ),
                     ),
                   ),
-                ),
-                if (_index + 1 < queue.length)
-                  // Warm up the next picture.
-                  Offstage(child: _MemeImage(queue[_index + 1])),
-                _RatingBar(
-                  current: _ratings[queue[_index].localID],
-                  onRate: _rate,
-                  onNotAMeme: _notAMeme,
-                ),
-              ],
-            ),
+                  if (_index + 1 < queue.length)
+                    // Warm up the next picture.
+                    Offstage(child: _MemeImage(queue[_index + 1])),
+                  _RatingBar(
+                    current: _ratings[queue[_index].localID],
+                    onRate: _rate,
+                    onNotAMeme: _notAMeme,
+                  ),
+                ],
+              ),
+      ),
     );
   }
 

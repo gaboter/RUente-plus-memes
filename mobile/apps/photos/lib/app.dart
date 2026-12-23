@@ -6,6 +6,7 @@ import "package:ente_background_manager/ente_background_manager.dart";
 import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:ente_strings/ente_strings.dart";
 import 'package:flutter/material.dart';
+import "package:flutter/services.dart";
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:home_widget/home_widget.dart' as hw;
 import 'package:logging/logging.dart';
@@ -228,6 +229,21 @@ class _EnteAppState extends State<EnteApp> with WidgetsBindingObserver {
     return const HomeWidget();
   }
 
+  /// Dark system buttons on the light theme and light ones on the dark theme.
+  /// Screens with their own colours (viewer, memories) override this.
+  static Widget _withSystemButtons(BuildContext context, Widget? child) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        systemNavigationBarColor: const Color(0x00010000),
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
+      child: child ?? const SizedBox.shrink(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Listener(
@@ -247,7 +263,7 @@ class _EnteAppState extends State<EnteApp> with WidgetsBindingObserver {
           darkTheme: dartTheme,
           home: _buildHome(),
           debugShowCheckedModeBanner: false,
-          builder: EasyLoading.init(),
+          builder: EasyLoading.init(builder: _withSystemButtons),
           locale: locale,
           supportedLocales: appSupportedLocales,
           localeListResolutionCallback: localResolutionCallBack,

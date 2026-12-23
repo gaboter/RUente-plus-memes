@@ -9,6 +9,7 @@ import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:logging/logging.dart";
 import "package:photos/src/rust/api/motion_photo_api.dart";
+import "package:photos/ui/common/light_system_buttons.dart";
 import "package:photos/ui/viewer/file/panorama_view_data.dart";
 
 final _logger = Logger("PanoramaViewerScreen");
@@ -107,34 +108,36 @@ class _PanoramaViewerScreenState extends State<PanoramaViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      extendBodyBehindAppBar: true,
-      appBar: isVisible
-          ? AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              foregroundColor: Colors.white,
-              systemOverlayStyle: SystemUiOverlayStyle.light,
-              flexibleSpace: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.72),
-                      Colors.black.withValues(alpha: 0.6),
-                      Colors.transparent,
-                    ],
-                    stops: const [0, 0.2, 1],
+    return LightSystemButtons(
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        extendBodyBehindAppBar: true,
+        appBar: isVisible
+            ? AppBar(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                foregroundColor: Colors.white,
+                systemOverlayStyle: SystemUiOverlayStyle.light,
+                flexibleSpace: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.72),
+                        Colors.black.withValues(alpha: 0.6),
+                        Colors.transparent,
+                      ],
+                      stops: const [0, 0.2, 1],
+                    ),
                   ),
                 ),
-              ),
-            )
-          : null,
-      // Keep the thumbnail visible until the final crop is known so the first
-      // rendered frame does not jump from a full sphere to a partial panorama.
-      body: isReady ? _buildPanorama() : _buildPlaceholder(),
+              )
+            : null,
+        // Keep the thumbnail visible until the final crop is known so the first
+        // rendered frame does not jump from a full sphere to a partial panorama.
+        body: isReady ? _buildPanorama() : _buildPlaceholder(),
+      ),
     );
   }
 

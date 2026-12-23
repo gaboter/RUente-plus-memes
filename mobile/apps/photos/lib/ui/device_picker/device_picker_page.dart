@@ -8,6 +8,7 @@ import "package:flutter/services.dart";
 import "package:logging/logging.dart";
 import "package:photo_manager/photo_manager.dart";
 import "package:photos/core/constants.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/ente_theme_data.dart";
 import "package:photos/models/selected_files.dart";
 import "package:photos/module/metadata/local_file.dart";
@@ -162,7 +163,7 @@ class _DevicePickerPageState extends State<DevicePickerPage>
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       showToastComponent(
         context,
-        context.strings.somethingWentWrongPleaseTryAgain,
+        withErrorCode(context.strings.somethingWentWrongPleaseTryAgain),
       );
     }
   }
@@ -544,7 +545,7 @@ class _DevicePickerPageState extends State<DevicePickerPage>
         header: limitedAccessNotice,
         message: _model.error == null
             ? context.strings.noPhotosFoundHere
-            : context.strings.somethingWentWrong,
+            : withErrorCode(context.strings.somethingWentWrong),
         action: context.strings.retry,
         onAction: () => _model.refresh(),
       );
@@ -566,7 +567,7 @@ class _DevicePickerPageState extends State<DevicePickerPage>
           if (_model.loadingMore) const LoadingComponent(),
           if (_model.error != null)
             _DevicePickerMessage(
-              message: context.strings.somethingWentWrong,
+              message: withErrorCode(context.strings.somethingWentWrong),
               action: context.strings.retry,
               onAction: _model.hasMore
                   ? _model.loadMore

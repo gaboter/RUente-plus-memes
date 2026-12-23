@@ -14,6 +14,7 @@ import "package:media_extension/media_extension_action_types.dart";
 import "package:photo_manager/photo_manager.dart";
 import "package:photos/core/configuration.dart";
 import "package:photos/core/constants.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/core/user_config.dart";
 import "package:photos/db/files_db.dart";
@@ -814,7 +815,9 @@ class _PickerState extends State<_Picker> with WidgetsBindingObserver {
       );
     } catch (error, stack) {
       _logger.warning("Could not pick device media", error, stack);
-      if (mounted) showShortToast(context, context.strings.somethingWentWrong);
+      if (mounted) {
+        showToast(context, withErrorCode(context.strings.somethingWentWrong));
+      }
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -1088,7 +1091,7 @@ class _PickerState extends State<_Picker> with WidgetsBindingObserver {
     } catch (error, stack) {
       if (!mounted || !isCurrent()) return;
       _logger.warning("Could not prepare picker selection", error, stack);
-      showShortToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
     } finally {
       progressDelay.cancel();
       if (isCurrent()) {
@@ -1111,7 +1114,9 @@ class _PickerState extends State<_Picker> with WidgetsBindingObserver {
       await finish();
     } catch (error) {
       _logger.warning("Could not return picker result (${error.runtimeType})");
-      if (mounted) showShortToast(context, context.strings.somethingWentWrong);
+      if (mounted) {
+        showToast(context, withErrorCode(context.strings.somethingWentWrong));
+      }
     } finally {
       if (mounted) {
         _preparationProgress.value = null;
@@ -1428,7 +1433,9 @@ class _PickerState extends State<_Picker> with WidgetsBindingObserver {
             return const Center(child: LoadingComponent());
           }
           if (snapshot.hasError) {
-            return Center(child: Text(context.strings.somethingWentWrong));
+            return Center(
+              child: Text(withErrorCode(context.strings.somethingWentWrong)),
+            );
           }
           final header = suggestions.isEmpty
               ? null
@@ -1478,7 +1485,9 @@ class _PickerState extends State<_Picker> with WidgetsBindingObserver {
             snapshot.connectionState != ConnectionState.done
             ? const Center(child: LoadingComponent())
             : snapshot.hasError
-            ? Center(child: Text(context.strings.somethingWentWrong))
+            ? Center(
+                child: Text(withErrorCode(context.strings.somethingWentWrong)),
+              )
             : ListView.separated(
                 padding: EdgeInsets.fromLTRB(
                   Spacing.md,

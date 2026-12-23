@@ -5,6 +5,7 @@ import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:logging/logging.dart";
 import "package:photos/core/constants.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/ui/notification/toast.dart";
 import "package:photos/ui/settings/support/no_mail_app_sheet.dart";
 import "package:photos/utils/email_util.dart";
@@ -219,7 +220,7 @@ class _ReportIssuePageState extends State<ReportIssuePage> {
     } catch (e, s) {
       _logger.severe("Failed to report issue", e, s);
       if (mounted) {
-        showShortToast(context, l10n.somethingWentWrong);
+        showToast(context, withErrorCode(l10n.somethingWentWrong));
       }
     } finally {
       if (mounted) {

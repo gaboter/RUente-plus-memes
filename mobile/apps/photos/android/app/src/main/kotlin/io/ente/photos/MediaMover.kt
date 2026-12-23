@@ -61,6 +61,7 @@ class MediaMover(private val activity: FragmentActivity, messenger: BinaryMessen
                 }
                 move(ids, normalize(target), result)
             }
+            "takeMoveError" -> result.success(MediaStoreMove.takeError())
             "setDownloadWatchEnabled" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: false
                 executor.execute {
@@ -235,12 +236,15 @@ class MediaMover(private val activity: FragmentActivity, messenger: BinaryMessen
                 try {
                     MediaStoreMove.move(activity, id, uri, target)
                 } catch (e: Exception) {
+                    MediaStoreMove.noteError("move to $target", e)
                     null
                 }
             } else {
+                MediaStoreMove.noteError("move to $target", e)
                 null
             }
         } catch (e: Exception) {
+            MediaStoreMove.noteError("move to $target", e)
             null
         }
     }

@@ -4,6 +4,7 @@ import "package:ente_strings/ente_strings.dart";
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart';
+import "package:photos/core/error-reporting/app_errors.dart";
 import 'package:photos/core/event_bus.dart';
 import "package:photos/events/collection_meta_event.dart";
 import "package:photos/events/collection_updated_event.dart";
@@ -204,7 +205,7 @@ Future<void> changeSortOrder(
   } catch (e, s) {
     _logger.severe("failed to update collection visibility", e, s);
     if (context.mounted) {
-      showShortToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
     }
     rethrow;
   }
@@ -224,7 +225,7 @@ Future<void> updateOrder(
   } catch (e, s) {
     _logger.severe("failed to update order", e, s);
     if (context.mounted) {
-      showShortToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
     }
     rethrow;
   }
@@ -247,7 +248,7 @@ Future<void> updateShareeOrder(
   } catch (e, s) {
     _logger.severe("failed to update sharee order", e, s);
     if (context.mounted) {
-      showShortToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
     }
     rethrow;
   }
@@ -276,7 +277,7 @@ Future<void> changeCoverPhoto(
   } catch (e, s) {
     _logger.severe("failed to update cover", e, s);
     if (context.mounted) {
-      showShortToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
     }
     rethrow;
   }
@@ -305,7 +306,7 @@ Future<void> changeAlbumDescription(
   } catch (e, s) {
     _logger.severe("failed to update album description", e, s);
     if (context.mounted) {
-      showShortToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
     }
     rethrow;
   }
@@ -366,7 +367,7 @@ Future<bool> editTime(
     return true;
   } catch (e) {
     if (!context.mounted) return false;
-    showShortToast(context, context.strings.somethingWentWrong);
+    showToast(context, withErrorCode(context.strings.somethingWentWrong));
     return false;
   }
 }

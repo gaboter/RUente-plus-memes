@@ -2,6 +2,7 @@ import "package:ente_components/ente_components.dart";
 import "package:ente_components/hugeicons.dart";
 import "package:ente_strings/ente_strings.dart";
 import 'package:flutter/material.dart';
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/events/file_caption_updated_event.dart";
 import 'package:photos/models/file/file.dart';
@@ -121,7 +122,7 @@ class _FileCaptionWidgetState extends State<FileCaptionWidget> {
       }
       return true;
     } else {
-      showShortToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
       return false;
     }
   }

@@ -2,6 +2,7 @@ import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:photos/core/configuration.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/db/device_files_db.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/models/device_collection.dart";
@@ -262,11 +263,11 @@ void showAlbumMoveResult(
     text = strings.albumAlreadyOne(name: name);
     icon = Icons.info_rounded;
   } else {
-    text = strings.memesMoveFailed(count: failed);
+    text = withRecentError(strings.memesMoveFailed(count: failed));
     icon = Icons.error_rounded;
   }
   final full = failed > 0 && (moved > 0 || alreadyThere > 0)
-      ? "$text. ${strings.memesMoveFailed(count: failed)}"
+      ? "$text. ${withRecentError(strings.memesMoveFailed(count: failed))}"
       : text;
   messenger
     ..hideCurrentSnackBar()
@@ -401,7 +402,9 @@ Future<bool> deleteLocalAlbum(
     messenger.showSnackBar(
       appSnackBar(
         icon: Icons.error_rounded,
-        content: Text(strings.memesMoveFailed(count: result.failed)),
+        content: Text(
+          withRecentError(strings.memesMoveFailed(count: result.failed)),
+        ),
       ),
     );
     return false;
@@ -416,7 +419,7 @@ Future<bool> deleteLocalAlbum(
       icon: Icons.delete_outline_rounded,
       content: Text(
         result.failed > 0
-            ? "$text. ${strings.memesMoveFailed(count: result.failed)}"
+            ? "$text. ${withRecentError(strings.memesMoveFailed(count: result.failed))}"
             : text,
       ),
       action: batch == null

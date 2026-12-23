@@ -251,6 +251,8 @@ class FolderClassifierService {
       final localId = intToLocal[embedding.fileId.toInt()];
       final label = localId != null ? labels[localId] : null;
       if (label == null) continue;
+      // Photos the model could not read have an empty embedding.
+      if (embedding.embedding.isEmpty) continue;
       final x = normalizedVector(embedding.embedding);
       xs.add(ClipLogisticModel.features(x, signals.baseScoreOf(x)));
       ys.add(label ? 1.0 : 0.0);
@@ -286,7 +288,8 @@ class FolderClassifierService {
         fileIds: Int64List.fromList(ids.take(_maxExemplars).toList()),
       );
       final vectors = [
-        for (final e in embeddings) normalizedVector(e.embedding),
+        for (final e in embeddings)
+          if (e.embedding.isNotEmpty) normalizedVector(e.embedding),
       ];
       if (vectors.length >= _minExemplars) {
         centroids = _kMeans(

@@ -7,6 +7,7 @@ import "package:ente_strings/ente_strings.dart";
 import "package:ente_ui/components/loading_widget.dart";
 import "package:flutter/material.dart";
 import "package:logging/logging.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/network/network.dart";
 import "package:photos/gateways/cast/cast_gateway.dart";
 import "package:photos/service_locator.dart";
@@ -116,7 +117,7 @@ class _CastSessionsListState extends State<CastSessionsList> {
             padding: const EdgeInsets.symmetric(vertical: 80),
             child: Center(
               child: Text(
-                l10n.oopsSomethingWentWrong,
+                withErrorCode(l10n.oopsSomethingWentWrong),
                 style: TextStyles.body.copyWith(color: colors.textLight),
               ),
             ),

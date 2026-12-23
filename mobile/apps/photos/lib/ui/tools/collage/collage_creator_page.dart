@@ -4,6 +4,7 @@ import "package:flutter/material.dart";
 import "package:flutter_image_compress/flutter_image_compress.dart";
 import "package:logging/logging.dart";
 import "package:photo_manager/photo_manager.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import 'package:photos/models/file/file.dart';
 import "package:photos/module/metadata/local_file.dart";
 import "package:photos/services/sync/sync_service.dart";
@@ -94,7 +95,7 @@ class _CollageCreatorPageState extends State<CollageCreatorPage> {
     } catch (e, s) {
       _logger.severe("Failed to create collage", e, s);
       if (!mounted) return;
-      showShortToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
     } finally {
       if (mounted) {
         setState(() {

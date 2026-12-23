@@ -12,6 +12,7 @@ import 'package:logging/logging.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
+import "package:photos/core/error-reporting/app_errors.dart";
 import 'package:photos/models/typedefs.dart';
 import "package:photos/utils/device_info.dart";
 import "package:photos/utils/ram_check_util.dart";
@@ -110,7 +111,6 @@ class SuperLogging {
   ).trim().toLowerCase();
 
   static late LogConfig config;
-
 
   static bool _isRootLogListenerRegistered = false;
 
@@ -231,6 +231,14 @@ class SuperLogging {
   }
 
   static Future onLogRecord(LogRecord rec) async {
+    if (rec.error != null && rec.level >= Level.WARNING) {
+      AppErrors.instance.record(
+        source: rec.loggerName,
+        message: rec.message,
+        error: rec.error,
+        stack: rec.stackTrace,
+      );
+    }
     String? extraLines = "app version: '$appVersion'\n";
     if (extraLines != _lastExtraLines) {
       _lastExtraLines = extraLines;
@@ -364,5 +372,4 @@ class SuperLogging {
     final pkgInfo = await PackageInfo.fromPlatform();
     return "${pkgInfo.version}+${pkgInfo.buildNumber}";
   }
-
 }

@@ -8,10 +8,10 @@ import 'package:flutter/material.dart';
 import "package:flutter/services.dart";
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:photos/core/constants.dart';
+import "package:photos/core/error-reporting/app_errors.dart";
 import 'package:photos/models/button_result.dart';
 import 'package:photos/models/typedefs.dart';
 import "package:photos/module/download/manager.dart";
-import "package:photos/service_locator.dart";
 import 'package:photos/ui/common/progress_dialog.dart';
 import 'package:photos/ui/components/action_sheet_widget.dart';
 import "package:photos/ui/components/alert_bottom_sheet.dart";
@@ -107,7 +107,7 @@ String parseErrorForUI(
   bool surfaceError = kDebugMode,
 }) {
   if (error == null) {
-    return genericError;
+    return withErrorCode(genericError);
   }
   if (error is AccountsError_Network) {
     return context.strings.networkConnectionRefusedErr;
@@ -141,34 +141,7 @@ String parseErrorForUI(
     }
   }
 
-  if (!(flagService.internalUser && kDebugMode)) {
-    return genericError;
-  }
-  String errorInfo = "";
-  if (error is DioException) {
-    final DioException dioError = error;
-    if (dioError.type == DioExceptionType.badResponse) {
-      if (dioError.response?.data["code"] != null) {
-        errorInfo = "Reason: " + dioError.response!.data["code"];
-      } else {
-        errorInfo = "Reason: " + dioError.response!.data.toString();
-      }
-    } else if (dioError.type == DioExceptionType.badCertificate) {
-      errorInfo = "Reason: " + dioError.error.toString();
-    } else {
-      errorInfo = "Reason: " + dioError.type.toString();
-    }
-  } else {
-    if (kDebugMode) {
-      errorInfo = error.toString();
-    } else {
-      errorInfo = error.toString().split('Source stack')[0];
-    }
-  }
-  if (errorInfo.isNotEmpty) {
-    return "$genericError\n\n$errorInfo";
-  }
-  return genericError;
+  return withErrorCode(genericError, error);
 }
 
 Future<ButtonResult?> showGenericErrorDialog({

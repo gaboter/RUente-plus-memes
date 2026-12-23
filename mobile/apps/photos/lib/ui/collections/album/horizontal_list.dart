@@ -5,6 +5,7 @@ import "package:ente_strings/ente_strings.dart";
 import "package:ente_ui/components/loading_widget.dart";
 import "package:flutter/material.dart";
 import "package:logging/logging.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/events/collection_updated_event.dart";
 import 'package:photos/models/collection/collection.dart';
@@ -71,7 +72,7 @@ class _AlbumHorizontalListState extends State<AlbumHorizontalList> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           _logger.severe("failed to fetch albums", snapshot.error);
-          return Text(context.strings.somethingWentWrong);
+          return Text(withErrorCode(context.strings.somethingWentWrong));
         } else if (snapshot.hasData) {
           if (snapshot.data!.isEmpty) {
             return const SizedBox.shrink();

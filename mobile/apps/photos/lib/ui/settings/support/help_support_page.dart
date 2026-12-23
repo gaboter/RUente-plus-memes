@@ -6,6 +6,7 @@ import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:logging/logging.dart";
 import "package:photos/core/constants.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/error-reporting/super_logging.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/ui/common/web_page.dart";
@@ -176,7 +177,7 @@ class HelpSupportPage extends StatelessWidget {
   Future<void> _viewLogs(BuildContext context) async {
     final logFile = SuperLogging.logFile;
     if (logFile == null) {
-      showShortToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
       return;
     }
     await Navigator.of(
@@ -192,7 +193,7 @@ class HelpSupportPage extends StatelessWidget {
     } catch (e, s) {
       _logger.severe("Failed to export logs", e, s);
       if (context.mounted) {
-        showShortToast(context, context.strings.somethingWentWrong);
+        showToast(context, withErrorCode(context.strings.somethingWentWrong));
       }
     }
   }

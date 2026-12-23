@@ -12,6 +12,7 @@ import "package:flutter/rendering.dart";
 import "package:intl/intl.dart";
 import "package:logging/logging.dart";
 import "package:path_provider/path_provider.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/models/collection/collection_items.dart";
 import "package:photos/models/file/file.dart";
@@ -58,7 +59,9 @@ class _RitualPageState extends State<RitualPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.strings.somethingWentWrongPleaseTryAgain),
+            content: Text(
+              withErrorCode(context.strings.somethingWentWrongPleaseTryAgain),
+            ),
           ),
         );
       }

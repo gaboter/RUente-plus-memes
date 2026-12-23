@@ -57,6 +57,8 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
   final _ratings = MemeRatingService.instance;
   final _tabsKey = GlobalKey();
   final _ratingChanges = StreamController<Event>.broadcast();
+  final _pages = PageController();
+  final _headerScroll = <double, ScrollController>{};
   int? _memeTab;
   Map<int, int> _memeCounts = const {};
 
@@ -80,17 +82,22 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
   void dispose() {
     _ratings.revision.removeListener(_onRatingsChanged);
     _ratingChanges.close();
+    _pages.dispose();
+    for (final controller in _headerScroll.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
   void _onRatingsChanged() =>
       _ratingChanges.add(LocalPhotosUpdatedEvent(const [], source: "ratings"));
 
+  Future<FileLoadResult> _loadWholeAlbum() =>
+      _loadAlbum(0, DateTime(2200).microsecondsSinceEpoch);
+
   Future<void> _loadFirstMemeTab() async {
     try {
-      await _filesOfMemeTab(
-        (await _loadAlbum(0, DateTime(2200).microsecondsSinceEpoch)).files,
-      );
+      await _filesByMemeTab((await _loadWholeAlbum()).files);
     } catch (e, s) {
       _logger.severe("Could not count the memes", e, s);
       if (mounted) setState(() => _memeTab = 5);
@@ -98,28 +105,50 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
   }
 
   void _openMemeTab(int tab) {
-    _selectedFiles.clearAll();
-    setState(() => _memeTab = tab);
+    final tabs = memeTabs(_memeCounts);
+    final from = tabs.indexOf(_memeTab!);
+    final to = tabs.indexOf(tab);
+    if ((from - to).abs() > 1) {
+      // Do not build every gallery on the way.
+      _pages.jumpToPage(to);
+    } else {
+      _pages
+          .animateToPage(
+            to,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+          )
+          .ignore();
+    }
   }
 
-  /// Updates the tab counts and returns the pictures of the open tab. When
-  /// the last unrated meme gets its rating, moves on to the best ones.
-  Future<List<EnteFile>> _filesOfMemeTab(List<EnteFile> files) async {
+  /// Splits the album into tabs and updates their counts. When the last
+  /// unrated meme gets its rating, that tab goes and the best ones open.
+  Future<Map<int, List<EnteFile>>> _filesByMemeTab(List<EnteFile> files) async {
     final ratings = await _ratings.all();
     final byTab = files.groupListsBy(
       (f) => ratings[f.localID] ?? kMemeUnratedTab,
     );
     final counts = byTab.map((tab, files) => MapEntry(tab, files.length));
-    var tab = _memeTab;
-    final tabs = memeTabs(counts);
-    if (tab == null || !tabs.contains(tab)) tab = tabs.first;
-    if (mounted && (tab != _memeTab || !mapEquals(counts, _memeCounts))) {
+    if (mounted && (_memeTab == null || !mapEquals(counts, _memeCounts))) {
+      final tabs = memeTabs(counts);
+      var tab = _memeTab;
+      if (tab == null || !tabs.contains(tab)) tab = tabs.first;
+      final page = tabs.indexOf(tab);
       setState(() {
         _memeTab = tab;
         _memeCounts = counts;
       });
+      // The unrated tab came or went: the open one has another position.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_pages.hasClients) return;
+        if (!_pages.position.isScrollingNotifier.value &&
+            _pages.page?.round() != page) {
+          _pages.jumpToPage(page);
+        }
+      });
     }
-    return byTab[tab] ?? [];
+    return byTab;
   }
 
   Future<FileLoadResult> _loadFiles(
@@ -129,15 +158,6 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
     bool? asc,
   }) async {
     final generation = ++_loadGeneration;
-    if (_isMemes) {
-      // All at once: a page of the album says nothing about the tab.
-      final all = await _loadAlbum(
-        creationStartTime,
-        creationEndTime,
-        asc: asc,
-      );
-      return FileLoadResult(await _filesOfMemeTab(all.files), false);
-    }
     final result = await _loadAlbum(
       creationStartTime,
       creationEndTime,
@@ -189,7 +209,9 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
   Widget build(BuildContext context) {
     final l10n = context.strings;
     final memeTab = _memeTab;
-    if (_isMemes && memeTab == null) return const Scaffold();
+    if (_isMemes) {
+      return memeTab == null ? const Scaffold() : _buildMemes(memeTab);
+    }
     final appBar = GalleryAppBarWidget.sliverConfig(
       GalleryType.localFolder,
       widget.deviceCollection.name,
@@ -203,44 +225,29 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
       cover: isLocalGalleryMode ? null : _cover,
       coverHeroTag:
           widget.coverHeroTag ?? "device_folder:${widget.deviceCollection.id}",
-      bottom: memeTab == null
-          ? null
-          : MemeRatingTabs(
-              key: _tabsKey,
-              counts: _memeCounts,
-              selected: memeTab,
-              onSelected: _openMemeTab,
-            ),
       isDeviceFolderBackedUp: _shouldBackup,
       onDisableDeviceFolderBackup: () async {
         await _updateBackupStatus(false);
       },
     );
-    // Each tab is its own gallery, scrolled to its own top.
-    final galleryId =
-        "${widget.deviceCollection.id}${memeTab == null ? "" : ":$memeTab"}";
     final gallery = Gallery(
-      key: ValueKey("device_folder:$galleryId"),
+      key: ValueKey("device_folder:${widget.deviceCollection.id}"),
       appBar: appBar,
       asyncLoader: _loadFiles,
       reloadEvent: Bus.instance.on<LocalPhotosUpdatedEvent>(),
-      forceReloadEvents: _isMemes ? [_ratingChanges.stream] : null,
       removalEventTypes: const {
         EventType.deletedFromDevice,
         EventType.deletedFromEverywhere,
         EventType.hide,
       },
-      tagPrefix: "device_folder_files:$galleryId",
+      tagPrefix: "device_folder_files:${widget.deviceCollection.id}",
       galleryType: GalleryType.localFolder,
       selectedFiles: _selectedFiles,
       emptyState: isLocalGalleryMode
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
-                child: Text(
-                  _isMemes ? l10n.memesTabEmpty : l10n.folderEmpty,
-                  textAlign: TextAlign.center,
-                ),
+                child: Text(l10n.folderEmpty, textAlign: TextAlign.center),
               ),
             )
           : const EmptyState(),
@@ -254,7 +261,7 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
               onOpenSkippedFiles: _openSkippedFiles,
             )
           : const SizedBox.shrink(),
-      initialFiles: _isMemes ? null : _initialFiles,
+      initialFiles: _initialFiles,
     );
     return GalleryBoundariesProvider(
       child: GalleryFilesState(
@@ -271,6 +278,117 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The memes album: a compact app bar with the rating tabs, and one
+  /// gallery per tab to swipe between.
+  Widget _buildMemes(int memeTab) {
+    final tabs = memeTabs(_memeCounts);
+    final header = GalleryAppBarWidget.sliverConfig(
+      GalleryType.localFolder,
+      widget.deviceCollection.name,
+      _selectedFiles,
+      coverAppBarKey: _coverAppBarKey,
+      deviceCollection: widget.deviceCollection,
+      bottom: MemeRatingTabs(
+        key: _tabsKey,
+        counts: _memeCounts,
+        selected: memeTab,
+        onSelected: _openMemeTab,
+      ),
+    );
+    final geometry = header.resolveGeometry(context);
+    return Scaffold(
+      body: Column(
+        children: [
+          SizedBox(
+            height: geometry.minExtent,
+            // The gallery app bar is a sliver; here it stays collapsed.
+            child: CustomScrollView(
+              controller: _headerScroll[geometry.collapseExtent] ??=
+                  ScrollController(
+                    initialScrollOffset: geometry.collapseExtent,
+                  ),
+              physics: const NeverScrollableScrollPhysics(),
+              slivers: [
+                header.buildSliver(context),
+                SliverToBoxAdapter(child: SizedBox(height: geometry.minExtent)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              // While pictures are selected a sideways drag selects more.
+              child: ListenableBuilder(
+                listenable: _selectedFiles,
+                builder: (context, _) => PageView.builder(
+                  controller: _pages,
+                  physics: _selectedFiles.files.isEmpty
+                      ? null
+                      : const NeverScrollableScrollPhysics(),
+                  itemCount: tabs.length,
+                  onPageChanged: (page) =>
+                      setState(() => _memeTab = tabs[page]),
+                  findChildIndexCallback: (key) {
+                    final page = tabs.indexOf((key as ValueKey<int>).value);
+                    return page < 0 ? null : page;
+                  },
+                  itemBuilder: (context, page) => _MemeTabPage(
+                    key: ValueKey(tabs[page]),
+                    child: _buildMemeTab(tabs[page]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMemeTab(int tab) {
+    final id = "${widget.deviceCollection.id}:$tab";
+    return GalleryBoundariesProvider(
+      child: GalleryFilesState(
+        child: SelectionState(
+          selectedFiles: _selectedFiles,
+          child: Stack(
+            alignment: Alignment.bottomCenter,
+            children: [
+              Gallery(
+                key: ValueKey("device_folder:$id"),
+                // All at once: a part of the album says nothing about a tab.
+                asyncLoader: (_, _, {limit, asc}) async {
+                  final byTab = await _filesByMemeTab(
+                    (await _loadWholeAlbum()).files,
+                  );
+                  return FileLoadResult(byTab[tab] ?? [], false);
+                },
+                reloadEvent: Bus.instance.on<LocalPhotosUpdatedEvent>(),
+                forceReloadEvents: [_ratingChanges.stream],
+                removalEventTypes: const {
+                  EventType.deletedFromDevice,
+                  EventType.deletedFromEverywhere,
+                  EventType.hide,
+                },
+                tagPrefix: "device_folder_files:$id",
+                galleryType: GalleryType.localFolder,
+                selectedFiles: _selectedFiles,
+                emptyState: Center(
+                  child: Text(
+                    context.strings.memesTabEmpty,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+              FileSelectionOverlayBar(GalleryType.localFolder, _selectedFiles),
+            ],
           ),
         ),
       ),
@@ -310,5 +428,27 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
       context,
       SkippedDeviceFolderPage(widget.deviceCollection),
     );
+  }
+}
+
+/// Keeps a tab's gallery, and its scroll position, while another is open.
+class _MemeTabPage extends StatefulWidget {
+  final Widget child;
+
+  const _MemeTabPage({required this.child, super.key});
+
+  @override
+  State<_MemeTabPage> createState() => _MemeTabPageState();
+}
+
+class _MemeTabPageState extends State<_MemeTabPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

@@ -12,6 +12,7 @@ import 'package:logging/logging.dart';
 import 'package:media_extension/media_extension.dart';
 import "package:media_extension/media_extension_action_types.dart";
 import "package:photos/core/configuration.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/events/file_uploaded_event.dart";
 import "package:photos/events/guest_view_event.dart";
@@ -763,7 +764,7 @@ class FileAppBarState extends State<FileAppBar> {
           await dialog.hide();
           return;
         }
-        showShortToast(context, context.strings.somethingWentWrong);
+        showToast(context, withErrorCode(context.strings.somethingWentWrong));
       }
       await dialog.hide();
     } catch (e) {

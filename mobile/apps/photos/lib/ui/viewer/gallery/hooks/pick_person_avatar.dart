@@ -3,6 +3,7 @@ import "package:ente_components/hugeicons.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:logging/logging.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/events/people_changed_event.dart";
 import "package:photos/models/file_load_result.dart";
@@ -79,9 +80,9 @@ class _PickPersonCoverPhotoWidgetState
         s,
       );
       if (mounted) {
-        showShortToast(
+        showToast(
           context,
-          context.strings.somethingWentWrongPleaseTryAgain,
+          withErrorCode(context.strings.somethingWentWrongPleaseTryAgain),
         );
       }
     }

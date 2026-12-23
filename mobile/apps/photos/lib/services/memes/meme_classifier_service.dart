@@ -240,6 +240,8 @@ class MemeClassifierService {
       final localId = intToLocal[embedding.fileId.toInt()];
       final label = localId != null ? examples[localId] : null;
       if (label == null) continue;
+      // Photos the model could not read have an empty embedding.
+      if (embedding.embedding.isEmpty) continue;
       final x = normalizedVector(embedding.embedding);
       xs.add(ClipLogisticModel.features(x, _zeroShot(x, prompts)));
       ys.add(label ? 1.0 : 0.0);

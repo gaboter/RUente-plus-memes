@@ -4,6 +4,7 @@ import "dart:io";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/module/download/file.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
@@ -105,7 +106,7 @@ class _MemeRatingPageState extends State<MemeRatingPage> {
         content: Text(
           result.moved > 0
               ? strings.memesRemovedFromMemes
-              : strings.memesMoveFailed(count: result.failed),
+              : withRecentError(strings.memesMoveFailed(count: result.failed)),
         ),
         action: batch == null
             ? null

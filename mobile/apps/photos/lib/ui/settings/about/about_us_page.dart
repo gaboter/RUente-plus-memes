@@ -1,12 +1,15 @@
 import "package:ente_components/ente_components.dart";
 import "package:ente_components/hugeicons.dart";
+import "package:ente_pure_utils/ente_pure_utils.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:package_info_plus/package_info_plus.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/services/app_update_service.dart";
 import "package:photos/ui/components/gallery_mem_wordmark.dart";
 import "package:photos/ui/notification/toast.dart";
 import "package:photos/ui/settings/about/app_update_dialog.dart";
+import "package:photos/ui/settings/about/error_log_page.dart";
 import "package:url_launcher/url_launcher_string.dart";
 
 const _sourceCodeUrl = "https://github.com/gaboter/RUente-plus-memes";
@@ -40,9 +43,12 @@ class _AboutUsPageState extends State<AboutUsPage> {
       } else {
         await showAppUpdateDialog(context, update);
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        showShortToast(context, context.strings.unableToCheckForUpdatesRightNow);
+        showToast(
+          context,
+          withErrorCode(context.strings.unableToCheckForUpdatesRightNow, e),
+        );
       }
     }
   }
@@ -102,6 +108,12 @@ class _AboutUsPageState extends State<AboutUsPage> {
         const SizedBox(height: Spacing.lg),
         MenuGroupComponent(
           items: [
+            SettingsItem(
+              title: l10n.errorLogTitle,
+              subtitle: l10n.errorLogSubtitle,
+              icon: HugeIcons.strokeRoundedAlert02,
+              onTap: () => routeToPage(context, const ErrorLogPage()),
+            ),
             SettingsItem(
               title: l10n.galleryMemSourceCode,
               icon: HugeIcons.strokeRoundedGithub,

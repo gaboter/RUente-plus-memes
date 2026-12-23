@@ -7,6 +7,7 @@ import "package:ente_strings/ente_strings.dart";
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:photos/core/configuration.dart';
+import "package:photos/core/error-reporting/app_errors.dart";
 import 'package:photos/core/event_bus.dart';
 import "package:photos/events/people_changed_event.dart";
 import 'package:photos/events/subscription_purchased_event.dart';
@@ -586,7 +587,10 @@ class _AppBarWidgetState extends State<PeopleAppBar> {
       return;
     }
     if (!context.mounted) return;
-    showShortToast(context, context.strings.somethingWentWrongPleaseTryAgain);
+    showToast(
+      context,
+      withErrorCode(context.strings.somethingWentWrongPleaseTryAgain),
+    );
   }
 
   Future<void> _showPerson(BuildContext context) async {

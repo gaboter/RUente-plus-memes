@@ -2,6 +2,7 @@ import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:logging/logging.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/services/folders/clip_scoring.dart";
 import "package:photos/services/folders/folder_classifier_service.dart";
 import "package:photos/services/machine_learning/ml_exceptions.dart";
@@ -49,7 +50,9 @@ class _FolderCollectPageState extends State<FolderCollectPage> {
     } catch (e, s) {
       _logger.severe("Failed to find candidates", e, s);
       if (mounted) {
-        setState(() => _message = context.strings.somethingWentWrong);
+        setState(
+          () => _message = withErrorCode(context.strings.somethingWentWrong, e),
+        );
       }
     }
   }
@@ -108,7 +111,9 @@ class _FolderCollectPageState extends State<FolderCollectPage> {
       _logger.severe("Failed to move into ${widget.folderName}", e, s);
       if (mounted) setState(() => _isMoving = false);
       messenger.showSnackBar(
-        appSnackBar(content: Text(strings.somethingWentWrong)),
+        appSnackBar(
+          content: Text(withErrorCode(strings.somethingWentWrong, e)),
+        ),
       );
     }
   }
@@ -216,7 +221,7 @@ class _FolderCollectPageState extends State<FolderCollectPage> {
   Widget _centered(String text) => Center(
     child: Padding(
       padding: const EdgeInsets.all(32),
-      child: Text(text, textAlign: TextAlign.center),
+      child: SelectableText(text, textAlign: TextAlign.center),
     ),
   );
 }

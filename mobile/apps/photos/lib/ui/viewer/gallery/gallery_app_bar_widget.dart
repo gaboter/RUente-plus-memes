@@ -10,6 +10,7 @@ import "package:local_auth/local_auth.dart";
 import 'package:logging/logging.dart';
 import 'package:photos/core/configuration.dart';
 import "package:photos/core/constants.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import 'package:photos/core/event_bus.dart';
 import "package:photos/db/device_files_db.dart";
 import "package:photos/db/files_db.dart";
@@ -434,7 +435,10 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
               await CollectionsService.instance.rename(collection, update.name);
             } catch (_) {
               if (context.mounted) {
-                showShortToast(context, context.strings.somethingWentWrong);
+                showToast(
+                  context,
+                  withErrorCode(context.strings.somethingWentWrong),
+                );
               }
               rethrow;
             }
@@ -840,7 +844,10 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
           } else if (value == AlbumPopupAction.galleryGuestView) {
             await _onGalleryGuestViewClick();
           } else {
-            showToast(context, context.strings.somethingWentWrong);
+            showToast(
+              context,
+              withErrorCode(context.strings.somethingWentWrong),
+            );
           }
         },
       ),
@@ -1225,7 +1232,7 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
     }
     if (!mounted) return;
     if (galleryFiles == null) {
-      showToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
       return;
     }
 
@@ -1473,7 +1480,7 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
       final collectionFiles = await _loadAllGalleryFiles();
       if (!mounted) return;
       if (collectionFiles == null) {
-        showToast(context, context.strings.somethingWentWrong);
+        showToast(context, withErrorCode(context.strings.somethingWentWrong));
         return;
       }
 

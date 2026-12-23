@@ -25,7 +25,9 @@ import "package:package_info_plus/package_info_plus.dart";
 import 'package:path_provider/path_provider.dart';
 import 'package:photos/app.dart';
 import 'package:photos/core/configuration.dart';
+import "package:photos/core/error-reporting/app_errors.dart";
 import 'package:photos/core/error-reporting/super_logging.dart';
+import "package:photos/core/error-reporting/unhandled_errors.dart";
 import 'package:photos/core/errors.dart';
 import 'package:photos/core/event_bus.dart';
 import 'package:photos/core/network/network.dart';
@@ -151,6 +153,8 @@ Future<void> _runInForeground(
   components.ComponentTheme.configure(app: components.ComponentApp.photos);
   return await runWithLogs(() async {
     _logger.info("Starting app in foreground");
+    await AppErrors.instance.init();
+    installUnhandledErrorReporting();
     isProcessBg = false;
     final isPickerStartup =
         initialMediaExtensionAction.action == IntentAction.pick;
@@ -692,10 +696,7 @@ Future<void> _sync(String caller) async {
   }
 }
 
-Future runWithLogs(
-  Function() function, {
-  String prefix = "",
-}) async {
+Future runWithLogs(Function() function, {String prefix = ""}) async {
   HttpOverrides.global = OfflineHttpOverrides();
   await SuperLogging.main(
     LogConfig(

@@ -2,6 +2,7 @@ import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:logging/logging.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/services/machine_learning/ml_exceptions.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
@@ -23,7 +24,7 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
   List<MemeCandidate>? _candidates;
   final Set<int> _unchecked = {};
   bool _needsModels = false;
-  bool _failed = false;
+  String? _error;
   bool _isMoving = false;
 
   @override
@@ -41,7 +42,11 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
       if (mounted) setState(() => _needsModels = true);
     } catch (e, s) {
       _logger.severe("Failed to find memes", e, s);
-      if (mounted) setState(() => _failed = true);
+      if (mounted) {
+        setState(
+          () => _error = withErrorCode(context.strings.somethingWentWrong, e),
+        );
+      }
     }
   }
 
@@ -76,7 +81,7 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
           content: Text(
             result.failed > 0
                 ? "${strings.memesMoved(count: result.moved)}. "
-                      "${strings.memesMoveFailed(count: result.failed)}"
+                      "${withRecentError(strings.memesMoveFailed(count: result.failed))}"
                 : strings.memesMoved(count: result.moved),
           ),
           action: batch == null
@@ -101,7 +106,9 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
       _logger.severe("Failed to move memes", e, s);
       if (mounted) setState(() => _isMoving = false);
       messenger.showSnackBar(
-        appSnackBar(content: Text(strings.somethingWentWrong)),
+        appSnackBar(
+          content: Text(withErrorCode(strings.somethingWentWrong, e)),
+        ),
       );
     }
   }
@@ -139,7 +146,7 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
     if (_needsModels) {
       return _message(strings.memesNeedIndexing);
     }
-    if (_failed) return _message(strings.somethingWentWrong);
+    if (_error != null) return _message(_error!);
     final candidates = _candidates;
     if (candidates == null) {
       return const Center(child: CircularProgressIndicator());
@@ -214,7 +221,7 @@ class _MemePreviewPageState extends State<MemePreviewPage> {
   Widget _message(String text) => Center(
     child: Padding(
       padding: const EdgeInsets.all(32),
-      child: Text(text, textAlign: TextAlign.center),
+      child: SelectableText(text, textAlign: TextAlign.center),
     ),
   );
 }

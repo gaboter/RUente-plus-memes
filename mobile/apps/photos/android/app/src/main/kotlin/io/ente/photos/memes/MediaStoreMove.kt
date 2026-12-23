@@ -21,6 +21,16 @@ import java.io.File
 object MediaStoreMove {
     private const val TAG = "MediaStoreMove"
 
+    @Volatile
+    private var lastError: String? = null
+
+    /** Why the last move failed, once; null if it did not. */
+    fun takeError(): String? = lastError.also { lastError = null }
+
+    fun noteError(step: String, e: Exception) {
+        lastError = "$step: ${e.javaClass.simpleName}: ${e.message}"
+    }
+
     /** [id] is where the file lives now; [leftover] still has to be deleted. */
     data class Outcome(val id: String, val leftover: Uri? = null)
 
@@ -130,6 +140,7 @@ object MediaStoreMove {
             return copy
         } catch (e: Exception) {
             Log.w(TAG, "Copying failed", e)
+            noteError("copy to $target", e)
             copy?.let {
                 try {
                     resolver.delete(it, null, null)

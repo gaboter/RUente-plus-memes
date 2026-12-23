@@ -10,6 +10,7 @@ import "package:local_auth/local_auth.dart";
 import "package:logging/logging.dart";
 import 'package:photos/core/configuration.dart';
 import "package:photos/core/constants.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/events/files_updated_event.dart";
 import "package:photos/events/force_reload_trash_page_event.dart";
@@ -978,9 +979,9 @@ class _FileSelectionActionsWidgetState
         s,
       );
       if (mounted) {
-        showShortToast(
+        showToast(
           context,
-          context.strings.somethingWentWrongPleaseTryAgain,
+          withErrorCode(context.strings.somethingWentWrongPleaseTryAgain),
         );
       }
     } finally {

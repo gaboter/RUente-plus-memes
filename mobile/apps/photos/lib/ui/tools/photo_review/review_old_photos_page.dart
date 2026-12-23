@@ -7,6 +7,7 @@ import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:flutter_svg/flutter_svg.dart";
 import "package:logging/logging.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/events/files_updated_event.dart";
 import "package:photos/events/photo_review_updated_event.dart";
@@ -475,7 +476,7 @@ class _ReviewOldPhotosPageState extends State<ReviewOldPhotosPage>
                             : Padding(
                                 padding: const EdgeInsets.all(Spacing.xxl),
                                 child: Text(
-                                  l10n.somethingWentWrong,
+                                  withErrorCode(l10n.somethingWentWrong),
                                   textAlign: TextAlign.center,
                                   style: TextStyles.body.copyWith(
                                     color: colors.textLight,

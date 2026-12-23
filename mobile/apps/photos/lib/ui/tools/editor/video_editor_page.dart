@@ -10,6 +10,7 @@ import "package:logging/logging.dart";
 import 'package:native_video_editor/native_video_editor.dart';
 import 'package:path/path.dart' as path;
 import "package:photo_manager/photo_manager.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/events/local_photos_updated_event.dart";
@@ -81,7 +82,7 @@ class _VideoEditorPageState extends State<VideoEditorPage> {
     } catch (error, stackTrace) {
       _logger.severe('Failed to initialize video editor', error, stackTrace);
       if (mounted) {
-        showShortToast(context, context.strings.somethingWentWrong);
+        showToast(context, withErrorCode(context.strings.somethingWentWrong));
         Navigator.pop(context);
       }
     }
@@ -286,7 +287,7 @@ class _VideoEditorPageState extends State<VideoEditorPage> {
       }
 
       if (!mounted) return;
-      showShortToast(context, context.strings.somethingWentWrong);
+      showToast(context, withErrorCode(context.strings.somethingWentWrong));
     }
   }
 
@@ -499,7 +500,7 @@ class _VideoEditorPageState extends State<VideoEditorPage> {
         _logger.severe("Error in post-processing", e, s);
         _closeProgressDialog(dialogKey);
         if (mounted) {
-          showShortToast(context, context.strings.somethingWentWrong);
+          showToast(context, withErrorCode(context.strings.somethingWentWrong));
         }
       }
     } finally {

@@ -43,6 +43,15 @@ class MemeMoveBatch {
   );
 }
 
+class MediaMoveException implements Exception {
+  final String reason;
+
+  const MediaMoveException(this.reason);
+
+  @override
+  String toString() => reason;
+}
+
 class MemeMoveResult {
   final int moved;
   final int failed;
@@ -340,6 +349,16 @@ class MemeMoveService {
       for (final entry in (result ?? const <String, String?>{}).entries)
         if (entry.value != null) entry.key: entry.value!,
     };
+    if (moved.length < ids.length) {
+      // Null when the user just declined Android's request.
+      final reason = await _channel.invokeMethod<String>("takeMoveError");
+      if (reason != null) {
+        _logger.warning(
+          "Android did not move files to $relativePath",
+          MediaMoveException(reason),
+        );
+      }
+    }
     final changed = Map.of(moved)..removeWhere((from, to) => from == to);
     if (changed.isNotEmpty) {
       _newIds.addAll(changed);

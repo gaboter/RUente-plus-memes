@@ -5,6 +5,7 @@ import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:logging/logging.dart";
 import "package:photos/core/configuration.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/events/collection_meta_event.dart";
 import "package:photos/events/collection_updated_event.dart";
@@ -255,7 +256,7 @@ class _SharedPublicCollectionPageState
         logger.severe("Failed to join collection", e, s);
         await dialog.hide();
         if (!mounted) return;
-        showToast(context, context.strings.somethingWentWrong);
+        showToast(context, withErrorCode(context.strings.somethingWentWrong));
       }
     }
   }

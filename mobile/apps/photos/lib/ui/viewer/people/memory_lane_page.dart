@@ -8,6 +8,7 @@ import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:intl/intl.dart";
 import "package:logging/logging.dart";
+import "package:photos/core/error-reporting/app_errors.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/db/ml/db.dart";
 import "package:photos/ente_theme_data.dart";
@@ -1140,7 +1141,7 @@ class _MemoryLanePageState extends State<MemoryLanePage>
           timeline.entries.isEmpty) {
         await dialog.hide();
         if (context.mounted) {
-          showShortToast(context, l10n.somethingWentWrong);
+          showToast(context, withErrorCode(l10n.somethingWentWrong));
         }
         return null;
       }

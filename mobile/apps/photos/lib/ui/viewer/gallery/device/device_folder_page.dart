@@ -20,7 +20,7 @@ import "package:photos/models/file_load_result.dart";
 import "package:photos/models/gallery_type.dart";
 import "package:photos/models/selected_files.dart";
 import "package:photos/service_locator.dart";
-import "package:photos/services/folders/folder_style_service.dart";
+import "package:photos/services/folders/device_album_files.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/services/memes/meme_rating_service.dart";
 import "package:photos/services/sync/remote_sync_service.dart";
@@ -217,17 +217,7 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
     bool? asc,
   }) async {
     final int? userID = Configuration.instance.getUserID();
-    var collection = widget.deviceCollection;
-    if (collection.id.startsWith(kPendingFolderPrefix)) {
-      // A folder created in the app: once something was moved into it,
-      // MediaStore has a real bucket with the same name.
-      final lower = collection.name.toLowerCase();
-      collection =
-          mergeSameNamedCollections(
-            await FilesDB.instance.getDeviceCollections(),
-          ).firstWhereOrNull((c) => c.name.toLowerCase() == lower) ??
-          collection;
-    }
+    final collection = await resolvePendingFolder(widget.deviceCollection);
     return FilesDB.instance.getFilesInDeviceCollection(
       collection,
       userID,

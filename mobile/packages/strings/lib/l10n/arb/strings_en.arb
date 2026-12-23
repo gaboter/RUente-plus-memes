@@ -5620,6 +5620,15 @@
   "errorLogCopyAll": "Copy all",
   "errorLogClear": "Clear",
   "searchImageText": "Text in photos",
+  "albumSearchHint": "Search in {name}",
+  "@albumSearchHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "albumSearchTip": "What is in the photo, the text on it, people, dates, file names",
   "memesTabEmpty": "Nothing here yet",
   "memesRatingNone": "Not rated",
   "memesRatingRemove": "Remove rating",

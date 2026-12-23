@@ -56,6 +56,7 @@ import "package:photos/ui/viewer/gallery/hooks/edit_album_details_sheet.dart";
 import "package:photos/ui/viewer/gallery/state/inherited_search_filter_data.dart";
 import "package:photos/ui/viewer/hierarchical_search/app_bar_filter_chips.dart";
 import "package:photos/ui/viewer/location/edit_location_sheet.dart";
+import "package:photos/ui/viewer/search/album_search_page.dart";
 import 'package:photos/utils/dialog_util.dart';
 import "package:photos/utils/file_sort_util.dart";
 import 'package:photos/utils/magic_util.dart';
@@ -643,6 +644,22 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
       if (!onCover &&
           widget.showOverflowMenu &&
           widget.deviceCollection != null) {
+        if (isLocalGalleryMode) {
+          actions.add(
+            IconButtonComponent(
+              tooltip: strings.search,
+              icon: const HugeIcon(icon: HugeIcons.strokeRoundedSearch01),
+              variant: iconButtonVariant,
+              size: 36,
+              iconSize: IconSizes.small,
+              shouldSurfaceExecutionStates: false,
+              onTap: () => routeToPage(
+                context,
+                AlbumSearchPage(widget.deviceCollection!),
+              ),
+            ),
+          );
+        }
         actions.add(
           galleryAppBarPopupMenuAction<AlbumPopupAction>(
             tooltip: strings.more,

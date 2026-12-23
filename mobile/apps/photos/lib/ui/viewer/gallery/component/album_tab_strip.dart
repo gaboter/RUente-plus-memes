@@ -37,15 +37,24 @@ class AlbumTabStrip extends StatefulWidget implements PreferredSizeWidget {
 
 class _AlbumTabStripState extends State<AlbumTabStrip> {
   final _keys = <int, GlobalKey>{};
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(AlbumTabStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selected != widget.selected) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final tab = _keys[widget.selected]?.currentContext;
-        if (!mounted || tab == null) return;
-        Scrollable.ensureVisible(
+        final tab = _keys[widget.selected]?.currentContext?.findRenderObject();
+        if (!mounted || tab == null || !_scroll.hasClients) return;
+        // Not Scrollable.ensureVisible: that also scrolls the app bar around
+        // the strip, which then expands and cuts the strip.
+        _scroll.position.ensureVisible(
           tab,
           alignment: 0.5,
           duration: const Duration(milliseconds: 200),
@@ -59,6 +68,7 @@ class _AlbumTabStripState extends State<AlbumTabStrip> {
     return SizedBox(
       height: widget.preferredSize.height,
       child: SingleChildScrollView(
+        controller: _scroll,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(

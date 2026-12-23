@@ -15,6 +15,7 @@ import "package:photos/events/files_updated_event.dart";
 import "package:photos/events/local_photos_updated_event.dart";
 import "package:photos/models/device_collection.dart";
 import "package:photos/models/file/file.dart";
+import "package:photos/models/file/file_type.dart";
 import "package:photos/models/file_load_result.dart";
 import "package:photos/models/gallery_type.dart";
 import "package:photos/models/selected_files.dart";
@@ -28,7 +29,7 @@ import "package:photos/ui/memes/meme_rating_tabs.dart";
 import "package:photos/ui/viewer/actions/file_selection_overlay_bar.dart";
 import "package:photos/ui/viewer/gallery/component/album_tab_strip.dart";
 import "package:photos/ui/viewer/gallery/device/backup_header_widget.dart";
-import "package:photos/ui/viewer/gallery/device/camera_tabs.dart";
+import "package:photos/ui/viewer/gallery/device/media_tabs.dart";
 import "package:photos/ui/viewer/gallery/device/skipped_device_folder_page.dart";
 import "package:photos/ui/viewer/gallery/empty_state.dart";
 import "package:photos/ui/viewer/gallery/gallery.dart";
@@ -55,13 +56,16 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
   EnteFile? _cover;
   int _loadGeneration = 0;
 
-  // Memes and camera albums: the open tab and how many files each tab has.
+  // Memes and albums with videos: the open tab and how many files each has.
   final _ratings = MemeRatingService.instance;
   final _tabsKey = GlobalKey();
   final _ratingChanges = StreamController<Event>.broadcast();
   final _pages = PageController();
   final _headerScroll = <double, ScrollController>{};
   int? _tab;
+
+  /// Whether an album other than memes has videos; null until it is known.
+  bool? _hasVideos;
   Map<int, int> _tabCounts = const {};
 
   bool get _isMemes =>
@@ -69,13 +73,8 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
       widget.deviceCollection.name.toLowerCase() ==
           kMemesFolderName.toLowerCase();
 
-  bool get _isCamera =>
-      isLocalGalleryMode &&
-      widget.deviceCollection.name.trim().toLowerCase() ==
-          kCameraFolderName.toLowerCase();
-
   List<int> _tabsFor(Map<int, int> counts) =>
-      _isCamera ? kCameraTabs : memeTabs(counts);
+      _isMemes ? memeTabs(counts) : kMediaTabs;
 
   @override
   void initState() {
@@ -84,10 +83,8 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
     _cover = widget.deviceCollection.thumbnail;
     if (_isMemes) {
       _ratings.revision.addListener(_onRatingsChanged);
-      _loadFirstMemeTab();
-    } else if (_isCamera) {
-      _tab = kCameraAllTab;
     }
+    if (isLocalGalleryMode) _loadFirstTab();
   }
 
   @override
@@ -107,12 +104,19 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
   Future<FileLoadResult> _loadWholeAlbum() =>
       _loadAlbum(0, DateTime(2200).microsecondsSinceEpoch);
 
-  Future<void> _loadFirstMemeTab() async {
+  Future<void> _loadFirstTab() async {
     try {
       await _filesByTab((await _loadWholeAlbum()).files);
     } catch (e, s) {
-      _logger.severe("Could not count the memes", e, s);
-      if (mounted) setState(() => _tab = 5);
+      _logger.severe("Could not split the album into tabs", e, s);
+      if (!mounted) return;
+      setState(() {
+        if (_isMemes) {
+          _tab = 5;
+        } else {
+          _hasVideos = false;
+        }
+      });
     }
   }
 
@@ -138,8 +142,9 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
   /// unrated meme gets its rating, that tab goes and the best ones open.
   Future<Map<int, List<EnteFile>>> _filesByTab(List<EnteFile> files) async {
     final Map<int, List<EnteFile>> byTab;
-    if (_isCamera) {
-      byTab = cameraFilesByTab(files);
+    if (!_isMemes) {
+      byTab = mediaFilesByTab(files);
+      _setHasVideos(byTab[kMediaVideosTab]!.isNotEmpty);
     } else {
       final ratings = await _ratings.all();
       byTab = files.groupListsBy((f) => ratings[f.localID] ?? kMemeUnratedTab);
@@ -166,6 +171,15 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
     return byTab;
   }
 
+  /// The tabs come with the first video and go with the last one.
+  void _setHasVideos(bool hasVideos) {
+    if (!mounted || _hasVideos == hasVideos) return;
+    setState(() {
+      _hasVideos = hasVideos;
+      _tab = kMediaAllTab;
+    });
+  }
+
   Future<FileLoadResult> _loadFiles(
     int creationStartTime,
     int creationEndTime, {
@@ -188,6 +202,10 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
           (result.hasMore ? thumbnail : null) ??
           result.files.firstOrNull;
       setState(() => _cover = cover);
+      if (isLocalGalleryMode &&
+          result.files.any((file) => file.fileType == FileType.video)) {
+        _setHasVideos(true);
+      }
     }
     return result;
   }
@@ -224,7 +242,10 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
   Widget build(BuildContext context) {
     final l10n = context.strings;
     final tab = _tab;
-    if (_isMemes || _isCamera) {
+    if (isLocalGalleryMode && !_isMemes && _hasVideos == null) {
+      return const Scaffold();
+    }
+    if (_isMemes || _hasVideos == true) {
       return tab == null
           ? const Scaffold()
           : SelectionBackHandler(_selectedFiles, child: _buildTabbed(tab));
@@ -301,7 +322,7 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
     );
   }
 
-  /// Memes and camera albums: a compact app bar with the tabs, and one
+  /// Memes and albums with videos: a compact app bar with the tabs, and one
   /// gallery per tab to swipe between.
   Widget _buildTabbed(int tab) {
     final tabs = _tabsFor(_tabCounts);
@@ -313,7 +334,7 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
       deviceCollection: widget.deviceCollection,
       bottom: AlbumTabStrip(
         tabs: tabs,
-        labelOf: _isCamera ? cameraTabLabel : memeTabLabel,
+        labelOf: _isMemes ? memeTabLabel : mediaTabLabel,
         key: _tabsKey,
         counts: _tabCounts,
         selected: tab,
@@ -398,7 +419,7 @@ class _DeviceFolderPageState extends State<DeviceFolderPage> {
                 tagPrefix: "device_folder_files:$id",
                 galleryType: GalleryType.localFolder,
                 selectedFiles: _selectedFiles,
-                header: _isCamera && tab == kCameraAllTab
+                header: !_isMemes && tab == kMediaAllTab
                     ? FolderSmartHeader(widget.deviceCollection.name)
                     : null,
                 emptyState: Center(

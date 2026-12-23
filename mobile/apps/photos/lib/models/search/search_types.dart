@@ -39,6 +39,7 @@ enum ResultType {
   fileType,
   fileExtension,
   fileCaption,
+  imageText,
   event,
   shared,
   faces,

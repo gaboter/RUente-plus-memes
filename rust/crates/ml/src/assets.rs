@@ -36,6 +36,9 @@ const CLIP_TEXT_VOCAB_FILE: ModelAssetFile = ModelAssetFile {
 const RETIRED_MODEL_KEYS: &[&str] = &[
     "mobileclip_s2_image_gelu_opset20",
     "mobileclip_s2_text_opset18_quant",
+    // OCR without Cyrillic.
+    "ppocrv5_rec_fixed_v1",
+    "ppocrv5_dict",
 ];
 
 const RETIRED_LEGACY_MODEL_FILES: &[&str] = &[

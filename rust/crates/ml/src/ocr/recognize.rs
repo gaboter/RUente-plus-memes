@@ -1,15 +1,14 @@
-use std::path::Path;
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, PoisonError};
 
-use super::dictionary::load_dictionary;
+use super::context::Input;
+use super::dictionary;
 use super::tensor::{BgrNormalization, prepare_crops, write_bgr_planes};
 use crate::cv;
 use crate::cv::image::ImageU8;
 use crate::error::{MlError, MlResult};
-use crate::inference::SessionRunError;
+use crate::inference::{FloatTensorData, SessionRunError};
 
 use super::session::{OcrModel, OcrSession};
-const REC_VOCABULARY_SIZE: usize = 18385;
 const REC_HEIGHT: i32 = 48;
 const REC_BASE_WIDTH: i32 = 320;
 const REC_MAX_WIDTH: i32 = 7168;
@@ -33,43 +32,20 @@ pub(crate) struct Recognition {
     pub(crate) spans: Vec<CharacterSpan>,
 }
 
-struct LazyDictionary {
-    path: String,
-    entries: OnceLock<Vec<String>>,
-}
-
-impl LazyDictionary {
-    fn new(path: &str) -> Self {
-        Self {
-            path: path.to_string(),
-            entries: OnceLock::new(),
-        }
-    }
-
-    fn entries(&self) -> MlResult<&[String]> {
-        if let Some(entries) = self.entries.get() {
-            return Ok(entries);
-        }
-        let loaded = load_dictionary(Path::new(&self.path), REC_VOCABULARY_SIZE)?;
-        Ok(self.entries.get_or_init(|| loaded))
-    }
-}
-
 pub(crate) struct TextRecognizer {
     session: Mutex<OcrSession>,
-    dictionary: LazyDictionary,
+    dictionary: Vec<String>,
 }
 
 impl TextRecognizer {
-    pub(crate) fn new(model_path: &str, dictionary_path: &str) -> Self {
+    pub(crate) fn new(model_path: &str) -> Self {
         Self {
             session: Mutex::new(OcrSession::new(model_path, OcrModel::Recognition)),
-            dictionary: LazyDictionary::new(dictionary_path),
+            dictionary: dictionary::entries(),
         }
     }
 
     pub(crate) fn load(&self) -> MlResult<()> {
-        self.dictionary.entries()?;
         self.session
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -84,115 +60,35 @@ impl TextRecognizer {
     }
 
     pub(crate) fn recognize(&self, crops: &[&ImageU8]) -> MlResult<Vec<Recognition>> {
-        if crops.is_empty() {
-            return Ok(Vec::new());
-        }
-        let dictionary = self.dictionary.entries()?;
-        let mut lines = Vec::with_capacity(crops.len());
-        let mut crop_indices = Vec::with_capacity(crops.len());
-        for batch in plan_batches(crops)? {
-            for (&index, &content_width) in batch.indices.iter().zip(&batch.layout.content_widths) {
-                crop_indices.push(index);
-                lines.push(super::context::Line {
-                    values: Vec::new(),
-                    width: batch.layout.target_width as usize,
-                    content_width,
-                });
-            }
-        }
         let mut results = vec![Recognition::default(); crops.len()];
-        let mut pending: Vec<usize> = (0..lines.len()).collect();
-        pending.sort_by_key(|&i| std::cmp::Reverse(lines[i].width));
-        while !pending.is_empty() {
-            let width = choose_packed_width(&pending, &lines);
-            let slots = width / 336;
-            let mut selected = Vec::new();
-            let mut used = 0;
-            pending.retain(|&index| {
-                let size = lines[index].width.div_ceil(8) * 8;
-                if selected.len() < slots && used + size <= width {
-                    selected.push(index);
-                    used += size + 16;
-                    false
-                } else {
-                    true
-                }
-            });
-            if selected.is_empty() {
-                return Err(MlError::Preprocess(
-                    "line exceeds fixed packed canvas".to_owned(),
-                ));
-            }
+        for batch in plan_batches(crops)? {
+            let images: Vec<_> = batch.indices.iter().map(|&index| crops[index]).collect();
+            let mut input = Input::zeros(
+                "x",
+                &[
+                    images.len(),
+                    3,
+                    REC_HEIGHT as usize,
+                    batch.layout.target_width as usize,
+                ],
+            );
             prepare_crops(|| {
-                for &index in &selected {
-                    let line = &mut lines[index];
-                    line.values = BatchLayout {
-                        target_width: line.width as i32,
-                        content_widths: vec![line.content_width],
-                    }
-                    .tensor(&[crops[crop_indices[index]]])?;
-                }
+                *input.values = batch.layout.tensor(&images)?;
                 Ok(())
             })?;
-            let batch: Vec<_> = selected.iter().map(|&index| &lines[index]).collect();
-            let (inputs, offsets) = super::context::packed(&batch, width, slots);
-            let inputs = super::context::recognizer_paths(inputs, width);
+            let inputs = [input];
             let mut session = self.session.lock().unwrap_or_else(PoisonError::into_inner);
-            let (values, _) = session.run(|session| {
+            let (recognized, _) = session.run(|session| {
                 let (shape, values) = super::context::infer(session, &inputs)?;
-                if shape != [1, 896, 2] || values.len() != 896 * 2 {
-                    return Err(SessionRunError::from(MlError::CorruptModel(format!(
-                        "text recognizer produced output shape {shape:?}, expected [1, 896, 2]"
-                    ))));
-                }
-                Ok(values)
+                decode_output(&shape, values.as_slice(), &batch.layout, &self.dictionary)
+                    .map_err(SessionRunError::from)
             })?;
-            for (&index, &offset) in selected.iter().zip(&offsets) {
-                let line = &lines[index];
-                let start = offset / 8 * 2;
-                let count = line.width.div_ceil(4) / 2;
-                results[crop_indices[index]] = decode_line(
-                    &values[start..start + count * 2],
-                    line.width as f32 / line.content_width as f32,
-                    dictionary,
-                )?;
-                lines[index].values = Vec::new();
+            for (&index, recognition) in batch.indices.iter().zip(recognized) {
+                results[index] = recognition;
             }
         }
         Ok(results)
     }
-}
-
-fn decode_line(values: &[f32], padding_scale: f32, dictionary: &[String]) -> MlResult<Recognition> {
-    if values.is_empty() || !values.len().is_multiple_of(2) {
-        return Err(MlError::CorruptModel(format!(
-            "text recognizer produced {} values for a line, expected index/probability pairs",
-            values.len()
-        )));
-    }
-    let best = values
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|&[index, probability]| {
-            if !index.is_finite()
-                || index < 0.0
-                || index >= dictionary.len() as f32
-                || index.fract() != 0.0
-                || !probability.is_finite()
-                || probability < 0.0
-            {
-                return Err(MlError::CorruptModel(format!(
-                    "text recognizer produced invalid index/probability [{index}, {probability}]"
-                )));
-            }
-            Ok(StepBest {
-                index: index as usize,
-                probability,
-            })
-        })
-        .collect::<MlResult<Vec<_>>>()?;
-    Ok(decode_steps(&best, dictionary, padding_scale))
 }
 
 struct PlannedBatch {
@@ -430,150 +326,120 @@ fn mean_confidence(spans: &[CharacterSpan]) -> f32 {
     spans.iter().map(|span| span.confidence).sum::<f32>() / spans.len() as f32
 }
 
-fn choose_packed_width(pending: &[usize], lines: &[super::context::Line]) -> usize {
-    let mut best_width = 7168;
-    let mut best_cost = f64::INFINITY;
-    for &width in super::context::branch_widths() {
-        if width < lines[pending[0]].width {
-            continue;
-        }
-        let mut used = 0;
-        let mut payload = 0;
-        let mut count = 0;
-        for &index in pending {
-            let size = lines[index].width.div_ceil(8) * 8;
-            if count < width / 336 && used + size <= width {
-                used += size + 16;
-                payload += lines[index].width;
-                count += 1;
+#[derive(Debug)]
+struct SequenceOutput<'a, T> {
+    steps: usize,
+    vocabulary: usize,
+    values: &'a [T],
+}
+
+impl<'a, T> SequenceOutput<'a, T> {
+    fn new(shape: &[i64], values: &'a [T], count: usize, vocabulary: usize) -> MlResult<Self> {
+        match *shape {
+            [n, steps, v]
+                if n == count as i64
+                    && steps > 0
+                    && v == vocabulary as i64
+                    && values.len() == count * steps as usize * vocabulary =>
+            {
+                Ok(Self {
+                    steps: steps as usize,
+                    vocabulary,
+                    values,
+                })
             }
+            _ => Err(MlError::CorruptModel(format!(
+                "text recognizer produced output shape {shape:?} with {} values, expected [{count}, T, {vocabulary}]",
+                values.len()
+            ))),
         }
-        if payload > 0 {
-            let cost = (width + 128) as f64 / payload as f64;
-            if cost < best_cost {
-                best_cost = cost;
-                best_width = width;
+    }
+
+    fn sequences(&self) -> impl Iterator<Item = &'a [T]> {
+        self.values.chunks_exact(self.steps * self.vocabulary)
+    }
+}
+
+fn ctc_decode<'a, T>(
+    logits: &'a [T],
+    vocabulary: usize,
+    dictionary: &[String],
+    padding_scale: f32,
+) -> Recognition
+where
+    &'a [T]: FloatTensorData,
+{
+    let best = best_per_step(logits, vocabulary);
+    decode_steps(&best, dictionary, padding_scale)
+}
+
+fn best_per_step<'a, T>(logits: &'a [T], vocabulary: usize) -> Vec<StepBest>
+where
+    &'a [T]: FloatTensorData,
+{
+    if vocabulary == 0 {
+        return Vec::new();
+    }
+    logits.chunks_exact(vocabulary).map(argmax).collect()
+}
+
+fn argmax<'a, T>(step: &'a [T]) -> StepBest
+where
+    &'a [T]: FloatTensorData,
+{
+    let mut maxima = [f32::NEG_INFINITY; 8];
+    let (chunks, remainder) = step.as_chunks::<8>();
+    for chunk in chunks {
+        for (lane, maximum) in maxima.iter_mut().enumerate() {
+            *maximum = maximum.max(chunk.as_slice().value(lane));
+        }
+    }
+    let mut maximum = maxima.into_iter().fold(f32::NEG_INFINITY, f32::max);
+    for index in 0..remainder.len() {
+        maximum = maximum.max(remainder.value(index));
+    }
+    if maximum > f32::NEG_INFINITY {
+        for index in 0..step.len() {
+            let probability = step.value(index);
+            if probability == maximum {
+                return StepBest { index, probability };
             }
         }
     }
-    best_width
+    StepBest {
+        index: 0,
+        probability: f32::NEG_INFINITY,
+    }
+}
+
+fn decode_output<'a, T>(
+    shape: &[i64],
+    values: &'a [T],
+    layout: &BatchLayout,
+    dictionary: &[String],
+) -> MlResult<Vec<Recognition>>
+where
+    &'a [T]: FloatTensorData,
+{
+    let output = SequenceOutput::new(shape, values, layout.content_widths.len(), dictionary.len())?;
+    Ok(layout
+        .content_widths
+        .iter()
+        .zip(output.sequences())
+        .map(|(&content_width, logits)| {
+            ctc_decode(
+                logits,
+                output.vocabulary,
+                dictionary,
+                layout.target_width as f32 / content_width as f32,
+            )
+        })
+        .collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::inference::FloatTensorData;
-    #[derive(Debug)]
-    struct SequenceOutput<'a, T> {
-        steps: usize,
-        vocabulary: usize,
-        values: &'a [T],
-    }
-
-    impl<'a, T> SequenceOutput<'a, T> {
-        fn new(shape: &[i64], values: &'a [T], count: usize, vocabulary: usize) -> MlResult<Self> {
-            match *shape {
-                [n, steps, v]
-                    if n == count as i64
-                        && steps > 0
-                        && v == vocabulary as i64
-                        && values.len() == count * steps as usize * vocabulary =>
-                {
-                    Ok(Self {
-                        steps: steps as usize,
-                        vocabulary,
-                        values,
-                    })
-                }
-                _ => Err(MlError::CorruptModel(format!(
-                    "text recognizer produced output shape {shape:?} with {} values, expected [{count}, T, {vocabulary}]",
-                    values.len()
-                ))),
-            }
-        }
-
-        fn sequences(&self) -> impl Iterator<Item = &'a [T]> {
-            self.values.chunks_exact(self.steps * self.vocabulary)
-        }
-    }
-
-    fn ctc_decode<'a, T>(
-        logits: &'a [T],
-        vocabulary: usize,
-        dictionary: &[String],
-        padding_scale: f32,
-    ) -> Recognition
-    where
-        &'a [T]: FloatTensorData,
-    {
-        let best = best_per_step(logits, vocabulary);
-        decode_steps(&best, dictionary, padding_scale)
-    }
-
-    fn best_per_step<'a, T>(logits: &'a [T], vocabulary: usize) -> Vec<StepBest>
-    where
-        &'a [T]: FloatTensorData,
-    {
-        if vocabulary == 0 {
-            return Vec::new();
-        }
-        logits.chunks_exact(vocabulary).map(argmax).collect()
-    }
-
-    fn argmax<'a, T>(step: &'a [T]) -> StepBest
-    where
-        &'a [T]: FloatTensorData,
-    {
-        let mut maxima = [f32::NEG_INFINITY; 8];
-        let (chunks, remainder) = step.as_chunks::<8>();
-        for chunk in chunks {
-            for (lane, maximum) in maxima.iter_mut().enumerate() {
-                *maximum = maximum.max(chunk.as_slice().value(lane));
-            }
-        }
-        let mut maximum = maxima.into_iter().fold(f32::NEG_INFINITY, f32::max);
-        for index in 0..remainder.len() {
-            maximum = maximum.max(remainder.value(index));
-        }
-        if maximum > f32::NEG_INFINITY {
-            for index in 0..step.len() {
-                let probability = step.value(index);
-                if probability == maximum {
-                    return StepBest { index, probability };
-                }
-            }
-        }
-        StepBest {
-            index: 0,
-            probability: f32::NEG_INFINITY,
-        }
-    }
-
-    fn decode_output<'a, T>(
-        shape: &[i64],
-        values: &'a [T],
-        layout: &BatchLayout,
-        dictionary: &[String],
-    ) -> MlResult<Vec<Recognition>>
-    where
-        &'a [T]: FloatTensorData,
-    {
-        let output =
-            SequenceOutput::new(shape, values, layout.content_widths.len(), dictionary.len())?;
-        Ok(layout
-            .content_widths
-            .iter()
-            .zip(output.sequences())
-            .map(|(&content_width, logits)| {
-                ctc_decode(
-                    logits,
-                    output.vocabulary,
-                    dictionary,
-                    layout.target_width as f32 / content_width as f32,
-                )
-            })
-            .collect())
-    }
 
     fn run_planned_batches(
         crops: &[&ImageU8],
@@ -638,64 +504,6 @@ mod tests {
             1.0,
         );
         assert_eq!(recognition, Recognition::default());
-    }
-
-    #[test]
-    fn compact_output_preserves_text_confidences_and_character_spans() {
-        let sequences = [
-            [(1, 0.9), (1, 0.7), (0, 0.8), (1, 0.6), (2, 0.5), (3, 0.9)],
-            [(0, 0.9), (0, 0.8), (0, 0.7), (0, 0.6), (0, 0.5), (0, 0.9)],
-        ];
-        let full: Vec<_> = sequences
-            .iter()
-            .flat_map(|steps| logits(4, steps))
-            .collect();
-        let compact: Vec<_> = sequences
-            .iter()
-            .flatten()
-            .flat_map(|&(index, probability)| [index as f32, probability])
-            .collect();
-        let layout = BatchLayout {
-            target_width: 320,
-            content_widths: vec![160, 320],
-        };
-        let expected = decode_output(&[2, 6, 4], &full, &layout, &dictionary()).unwrap();
-        let actual: Vec<_> = compact
-            .as_chunks::<12>()
-            .0
-            .iter()
-            .zip(&layout.content_widths)
-            .map(|(values, &content_width)| {
-                decode_line(
-                    values,
-                    layout.target_width as f32 / content_width as f32,
-                    &dictionary(),
-                )
-                .unwrap()
-            })
-            .collect();
-        assert_eq!(actual, expected);
-        assert_eq!(actual[0].text, "aabc");
-        assert_eq!(actual[1], Recognition::default());
-    }
-
-    #[test]
-    fn compact_output_rejects_invalid_indices_probabilities_and_lengths() {
-        for values in [
-            [-1.0, 0.9],
-            [4.0, 0.9],
-            [1.5, 0.9],
-            [f32::NAN, 0.9],
-            [f32::INFINITY, 0.9],
-            [1.0, f32::NAN],
-            [1.0, f32::INFINITY],
-            [1.0, -0.1],
-        ] {
-            assert!(decode_line(&values, 1.0, &dictionary()).is_err());
-        }
-        for values in [&[][..], &[1.0], &[1.0, 0.9, 2.0]] {
-            assert!(decode_line(values, 1.0, &dictionary()).is_err());
-        }
     }
 
     #[test]
@@ -844,7 +652,7 @@ mod tests {
         }
 
         let mut state = 37u32;
-        for len in (0..40).chain([191, 320, REC_VOCABULARY_SIZE]) {
+        for len in (0..40).chain([191, 320, 519]) {
             let mut values: Vec<f32> = (0..len)
                 .map(|_| {
                     state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);

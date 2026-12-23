@@ -14,6 +14,7 @@ const _normalProviders = [
   #getHolidaySearchResults,
   #getFileTypeResults,
   #getCaptionAndNameResults,
+  #getImageTextResults,
   #getFileExtensionResults,
   #getLocationResults,
   #getAllFace,
@@ -34,7 +35,7 @@ void main() {
     final empty = service.search(context, "");
     expect(await empty.toList(), [<SearchResult>[]]);
     expect(source.calls, isEmpty);
-    expect(await service.search(context, "trip").length, 12);
+    expect(await service.search(context, "trip").length, 13);
   });
 
   test("ID queries preserve parsing and bypass other providers", () async {
@@ -112,7 +113,7 @@ void main() {
     );
     source.completeAll();
     await done.future;
-    expect(batches, hasLength(12));
+    expect(batches, hasLength(13));
     expect(batches.expand((batch) => batch), [magic, alex, alexander]);
   });
 
@@ -138,13 +139,13 @@ void main() {
 
     source.completeAll();
     await Future<void>.delayed(Duration.zero);
-    expect(batches, hasLength(11));
+    expect(batches, hasLength(12));
     expect(done.isCompleted, isFalse);
 
     final magic = _Result("magic");
     magicResults.complete([magic]);
     await done.future;
-    expect(batches, hasLength(12));
+    expect(batches, hasLength(13));
     expect(batches.last, [magic]);
   });
 
@@ -157,7 +158,7 @@ void main() {
         ..._normalProviders,
       ]);
       source.completeAll();
-      expect(await stream.length, query == "2024" ? 13 : 12);
+      expect(await stream.length, query == "2024" ? 14 : 13);
     }
     final source = _SearchService();
     final folder = _Result("device folder");
@@ -177,7 +178,7 @@ void main() {
     final early = service.search(context, "first");
     source.completeAll();
     await Future<void>.delayed(Duration.zero);
-    expect(await early.length, 12);
+    expect(await early.length, 13);
 
     final canceled = service.search(context, "second");
     final canceledBatches = <List<SearchResult>>[];
@@ -191,7 +192,7 @@ void main() {
     source.generic[#getMagicSearchResults]![2].complete([result]);
     source.completeAll();
     final batches = await current;
-    expect(batches, hasLength(12));
+    expect(batches, hasLength(13));
     expect(batches.expand((batch) => batch), [result]);
     expect(canceledBatches, isEmpty);
   });

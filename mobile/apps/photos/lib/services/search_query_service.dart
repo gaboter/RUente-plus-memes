@@ -65,6 +65,7 @@ class SearchQueryService {
       _searchService.getHolidaySearchResults(context, query),
       _searchService.getFileTypeResults(context, query),
       _searchService.getCaptionAndNameResults(query),
+      _searchService.getImageTextResults(query),
       _searchService.getFileExtensionResults(query),
       _searchService.getLocationResults(context, query),
       _searchService

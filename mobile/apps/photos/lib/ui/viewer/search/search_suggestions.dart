@@ -323,6 +323,7 @@ class SearchResultsWidgetGenerator extends StatelessWidget {
 }
 
 enum _SearchResultsSection {
+  imageText,
   people,
   shared,
   albums,
@@ -333,6 +334,7 @@ enum _SearchResultsSection {
 }
 
 const List<_SearchResultsSection> _defaultSectionOrder = [
+  _SearchResultsSection.imageText,
   _SearchResultsSection.magic,
   _SearchResultsSection.people,
   _SearchResultsSection.locations,
@@ -501,6 +503,8 @@ _SearchResultsSection _sectionForResult(SearchResult result) {
       return _SearchResultsSection.albums;
     case ResultType.magic:
       return _SearchResultsSection.magic;
+    case ResultType.imageText:
+      return _SearchResultsSection.imageText;
     case ResultType.location:
     case ResultType.locationSuggestion:
       return _SearchResultsSection.locations;
@@ -527,6 +531,8 @@ String _sectionTitle(BuildContext context, _SearchResultsSection section) {
       return context.strings.shared;
     case _SearchResultsSection.albums:
       return context.strings.albums;
+    case _SearchResultsSection.imageText:
+      return context.strings.searchImageText;
     case _SearchResultsSection.magic:
       return context.strings.magic;
     case _SearchResultsSection.files:
@@ -546,6 +552,8 @@ List<List<dynamic>> _sectionIcon(_SearchResultsSection section) {
       return HugeIcons.strokeRoundedShare08;
     case _SearchResultsSection.albums:
       return HugeIcons.strokeRoundedImage01;
+    case _SearchResultsSection.imageText:
+      return HugeIcons.strokeRoundedText;
     case _SearchResultsSection.magic:
       return HugeIcons.strokeRoundedSparkles;
     case _SearchResultsSection.files:

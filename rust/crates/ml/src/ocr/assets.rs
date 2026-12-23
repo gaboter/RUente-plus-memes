@@ -32,23 +32,17 @@ const CLASSIFICATION: OcrModelFile = OcrModelFile {
     sha256: "378d52a73263828d08d4dda37f1d0aac2e36cbd486fdc6351bf309d515610654",
 };
 
+/// Reads Russian, Ukrainian, Belarusian, Bulgarian and English. Ente's own
+/// recognizer knows Chinese and Latin, but no Cyrillic.
 const RECOGNITION: OcrModelFile = OcrModelFile {
-    key: "ppocrv5_rec_fixed_v1",
+    key: "eslav_ppocrv5_mobile_rec",
     name: "rec.onnx",
-    url: "https://models.ente.com/rec_fixed_v1.onnx",
-    size: 17_031_601,
-    sha256: "6dda4c0891af5a70c5b0f618b62588df7f3140616d1c560be5ec6496747b54fd",
+    url: "https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx/resolve/9a32171fc5718746875e1a261818884517975013/inference.onnx",
+    size: 7_887_627,
+    sha256: "b3018ef2b09a0250b6e0c8e871c927098363e5fd4df890cc68e8358eb0aaf1bd",
 };
 
-const DICTIONARY: OcrModelFile = OcrModelFile {
-    key: "ppocrv5_dict",
-    name: "ppocrv5_dict.txt",
-    url: "https://models.ente.com/PP-OCRv5/ppocrv5_dict.txt",
-    size: 74_012,
-    sha256: "d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b",
-};
-
-const CATALOG: [&OcrModelFile; 4] = [&DETECTION, &CLASSIFICATION, &RECOGNITION, &DICTIONARY];
+const CATALOG: [&OcrModelFile; 3] = [&DETECTION, &CLASSIFICATION, &RECOGNITION];
 
 impl OcrModelFile {
     fn asset(&self) -> Asset {
@@ -87,6 +81,12 @@ pub fn model_assets() -> Vec<Asset> {
 
 pub fn is_detector_downloaded(store: &AssetStore) -> bool {
     store.is_downloaded(&DETECTION.asset())
+}
+
+pub fn is_downloaded(store: &AssetStore) -> bool {
+    CATALOG
+        .iter()
+        .all(|file| store.is_downloaded(&file.asset()))
 }
 
 pub async fn ensure_models(
@@ -138,11 +138,6 @@ pub async fn ensure_models(
         } else {
             String::new()
         },
-        dictionary: if include_recognizer {
-            DICTIONARY.path(store)
-        } else {
-            String::new()
-        },
     })
 }
 
@@ -189,8 +184,7 @@ mod tests {
         assert_eq!(paths.detection, DETECTION.path(&store));
         assert!(paths.classification.is_empty());
         assert!(paths.recognition.is_empty());
-        assert!(paths.dictionary.is_empty());
-        for model in [&CLASSIFICATION, &RECOGNITION, &DICTIONARY] {
+        for model in [&CLASSIFICATION, &RECOGNITION] {
             assert!(!store.is_downloaded(&model.asset()));
         }
     }
@@ -209,7 +203,6 @@ mod tests {
         assert_eq!(paths.detection, detector_paths.detection);
         assert_eq!(paths.classification, CLASSIFICATION.path(&store));
         assert_eq!(paths.recognition, RECOGNITION.path(&store));
-        assert_eq!(paths.dictionary, DICTIONARY.path(&store));
         assert_eq!(fs::read(&paths.detection).unwrap(), b"cached model");
     }
 

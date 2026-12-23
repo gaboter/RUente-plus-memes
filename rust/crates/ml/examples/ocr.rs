@@ -49,7 +49,13 @@ static LOGGER: OcrLogger = OcrLogger;
 async fn main() -> Result<()> {
     let options = parse_args(std::env::args().skip(1))?;
     install_logger();
-    load_onnx_runtime().await?;
+    // A local ONNX Runtime library, when the pinned one cannot be fetched.
+    match std::env::var("ORT_DYLIB_PATH") {
+        Ok(library) => {
+            let _ = ort::init_from(&library).context("load ONNX Runtime")?;
+        }
+        Err(_) => load_onnx_runtime().await?,
+    }
     let store = AssetStore::new(asset_cache_dir()?);
     let paths = assets::ensure_models(&store, !options.regions).await?;
     run_with_large_stack("ocr", move || run(options, paths))

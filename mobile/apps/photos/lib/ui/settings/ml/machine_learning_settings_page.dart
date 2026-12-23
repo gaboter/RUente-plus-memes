@@ -17,6 +17,7 @@ import "package:photos/services/machine_learning/ml_indexing_runtime.dart";
 import "package:photos/services/machine_learning/ml_model_download_service.dart";
 import "package:photos/services/machine_learning/ml_run_control.dart";
 import "package:photos/services/machine_learning/ml_service.dart";
+import "package:photos/services/machine_learning/ocr/image_text_service.dart";
 import "package:photos/services/wake_lock_service.dart";
 import "package:photos/ui/settings/ml/ml_consent_sheet.dart";
 import "package:photos/ui/settings/ml/ml_user_dev_screen.dart";
@@ -599,6 +600,29 @@ class MLStatusWidgetState extends State<MLStatusWidget> {
             return const EnteLoadingWidget();
           },
         ),
+        if (isLocalGalleryMode)
+          FutureBuilder(
+            future: ImageTextService.instance.progress(),
+            builder: (context, snapshot) {
+              final (read, total) = snapshot.data ?? (0, 0);
+              if (total == 0) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: MenuComponent(
+                  key: ValueKey("image_text_$read"),
+                  title: context.strings.searchImageText,
+                  leading: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedText,
+                    size: IconSizes.small,
+                  ),
+                  trailing: Text(
+                    "$read / $total",
+                    style: TextStyles.mini.copyWith(color: colors.textLight),
+                  ),
+                ),
+              );
+            },
+          ),
         if (decryptionIssueCount > 0) ...[
           const SizedBox(height: 8),
           _MLProcessingIssuesBlurb(itemCount: decryptionIssueCount),

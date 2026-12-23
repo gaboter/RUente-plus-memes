@@ -35,6 +35,7 @@ import "package:photos/services/machine_learning/ml_model_download_service.dart"
 import "package:photos/services/machine_learning/ml_process_lock.dart";
 import "package:photos/services/machine_learning/ml_result.dart";
 import "package:photos/services/machine_learning/ml_run_control.dart";
+import "package:photos/services/machine_learning/ocr/image_text_service.dart";
 import "package:photos/services/machine_learning/semantic_search/semantic_search_service.dart";
 import "package:photos/services/memes/meme_classifier_service.dart";
 import "package:photos/services/notification_service.dart";
@@ -202,6 +203,11 @@ class MLService {
       }
       _runOrQueueML();
     });
+    if (!isProcessBg) {
+      // Otherwise it is only created by the first touch, and nothing is indexed
+      // while the app is just open.
+      unawaited(computeController.init());
+    }
     _syncMlControllerStatus();
 
     _isInitialized = true;
@@ -699,12 +705,26 @@ class MLService {
         return MlRunDisposition.stopped;
       }
       await _compactVectors(mlDataDB);
-      return MlRunDisposition.completed;
+      if (mode == MLMode.localGallery) {
+        await _readTextOnPictures(control);
+      }
+      return control.stopRequested
+          ? MlRunDisposition.stopped
+          : MlRunDisposition.completed;
     } finally {
       _logger.info("ML finished running");
       if (!isProcessBg) {
         VideoPreviewService.instance.queueFiles();
       }
+    }
+  }
+
+  Future<void> _readTextOnPictures(MlRunControl control) async {
+    try {
+      final hasMore = await ImageTextService.instance.readPending(control);
+      if (hasMore && !control.stopRequested) _scheduleDeniedRunRetry();
+    } catch (e, s) {
+      _logger.warning("Could not read text on pictures", e, s);
     }
   }
 

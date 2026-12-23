@@ -42,7 +42,6 @@ pub struct OcrModelPaths {
     pub detection: String,
     pub classification: String,
     pub recognition: String,
-    pub dictionary: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,8 +142,8 @@ impl OcrEngine {
         }
         let classifier =
             (!paths.classification.is_empty()).then(|| AngleClassifier::new(&paths.classification));
-        let recognizer = (!paths.recognition.is_empty())
-            .then(|| TextRecognizer::new(&paths.recognition, &paths.dictionary));
+        let recognizer =
+            (!paths.recognition.is_empty()).then(|| TextRecognizer::new(&paths.recognition));
         Ok(Self {
             detector: TextDetector::new(&paths.detection),
             classifier,
@@ -282,7 +281,6 @@ fn missing_text_model_paths(paths: &OcrModelPaths) -> Vec<&'static str> {
     [
         ("classification", &paths.classification),
         ("recognition", &paths.recognition),
-        ("dictionary", &paths.dictionary),
     ]
     .into_iter()
     .filter(|(_, path)| path.is_empty())
@@ -565,7 +563,6 @@ mod tests {
             detection: "missing/det.onnx".to_string(),
             classification: String::new(),
             recognition: String::new(),
-            dictionary: String::new(),
         })
         .unwrap()
     }
@@ -651,7 +648,7 @@ mod tests {
         let engine = detector_only_engine();
         assert_eq!(
             engine.missing_text_model_paths,
-            ["classification", "recognition", "dictionary"]
+            ["classification", "recognition"]
         );
     }
 
@@ -671,7 +668,6 @@ mod tests {
             detection: "missing/det.onnx".to_string(),
             classification: "missing/cls.onnx".to_string(),
             recognition: String::new(),
-            dictionary: String::new(),
         })
         .unwrap();
         let error = engine
@@ -683,10 +679,7 @@ mod tests {
         let OcrError::Ml(MlError::InvalidRequest(message)) = error else {
             panic!("{error}");
         };
-        assert_eq!(
-            message,
-            "OCR model paths are empty: recognition, dictionary"
-        );
+        assert_eq!(message, "OCR model paths are empty: recognition");
     }
 
     #[test]

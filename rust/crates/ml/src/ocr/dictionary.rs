@@ -1,56 +1,36 @@
-use std::path::Path;
-
-use crate::error::{MlError, MlResult};
+/// Characters of eslav_PP-OCRv5_mobile_rec, from its inference.yml: Russian,
+/// Ukrainian, Belarusian, Bulgarian and English.
+const CHARACTERS: &str = include_str!("eslav_dict.txt");
 
 const BLANK_TOKEN: &str = "blank";
 const SPACE_TOKEN: &str = " ";
 
-pub(crate) fn load_dictionary(path: &Path, expected_size: usize) -> MlResult<Vec<String>> {
-    let contents = std::fs::read_to_string(path).map_err(|error| {
-        MlError::CorruptModel(format!(
-            "cannot read OCR dictionary {}: {error}",
-            path.display()
-        ))
-    })?;
-    let mut entries = Vec::with_capacity(expected_size);
-    entries.push(BLANK_TOKEN.to_string());
-    entries.extend(contents.lines().map(str::to_string));
-    entries.push(SPACE_TOKEN.to_string());
-    if entries.len() != expected_size {
-        return Err(MlError::CorruptModel(format!(
-            "OCR dictionary {} has {} entries, recognizer expects {expected_size}",
-            path.display(),
-            entries.len()
-        )));
-    }
-    Ok(entries)
+pub(crate) fn entries() -> Vec<String> {
+    std::iter::once(BLANK_TOKEN)
+        .chain(CHARACTERS.lines())
+        .chain(std::iter::once(SPACE_TOKEN))
+        .map(str::to_string)
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
-
     use super::*;
 
-    fn temp_dictionary(contents: &[u8]) -> tempfile::NamedTempFile {
-        let mut file = tempfile::NamedTempFile::new().unwrap();
-        file.write_all(contents).unwrap();
-        file.flush().unwrap();
-        file
-    }
-
     #[test]
-    fn wraps_lines_with_blank_and_space() {
-        let file = temp_dictionary("\u{3000}\r\na\n \nb\n".as_bytes());
-        let entries = load_dictionary(file.path(), 6).unwrap();
-        assert_eq!(entries, ["blank", "\u{3000}", "a", " ", "b", " "]);
-    }
-
-    #[test]
-    fn rejects_unexpected_entry_count() {
-        let file = temp_dictionary(b"a\nb\nc\n");
-        let error = load_dictionary(file.path(), 6).unwrap_err();
-        assert!(matches!(error, MlError::CorruptModel(_)), "{error}");
-        assert!(error.to_string().contains("has 5 entries"), "{error}");
+    fn has_every_russian_and_english_letter_once() {
+        let entries = entries();
+        assert_eq!(entries.first().map(String::as_str), Some("blank"));
+        assert_eq!(entries.last().map(String::as_str), Some(" "));
+        for letter in ('а'..='я')
+            .chain('А'..='Я')
+            .chain(['ё', 'Ё'])
+            .chain('a'..='z')
+            .chain('A'..='Z')
+        {
+            let count = entries.iter().filter(|e| **e == letter.to_string()).count();
+            assert_eq!(count, 1, "{letter}");
+        }
+        assert!(entries[1..].iter().all(|e| e.chars().count() == 1));
     }
 }

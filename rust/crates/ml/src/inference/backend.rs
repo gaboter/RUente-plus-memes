@@ -116,7 +116,10 @@ pub(crate) trait BackendSession: Send + fmt::Debug {
         consume: impl FnOnce(&[i64], BorrowedFloatTensor<'_>) -> MlResult<T>,
     ) -> SessionRunResult<T>;
 
-    #[expect(dead_code, reason = "No current model takes int32 tokens; kept for older CLIP text models")]
+    #[expect(
+        dead_code,
+        reason = "No current model takes int32 tokens; kept for older CLIP text models"
+    )]
     fn run_i32_f32(
         &mut self,
         input: &[i32],

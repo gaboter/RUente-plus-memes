@@ -138,6 +138,12 @@ class _PickerState extends State<_Picker> with WidgetsBindingObserver {
       _PickerSelection(() => _hiddenUploadIDs, _refreshSelectionVisibility);
   final _logger = Logger("ExternalMediaPicker");
   final _searchQueryService = SearchQueryService(SearchService.instance);
+
+  /// Sorted by how well they fit, not by date.
+  bool get _isRankedResult =>
+      _searchResult?.type() == ResultType.magic ||
+      _searchResult?.type() == ResultType.imageText;
+
   final _subscriptions = <StreamSubscription<Event>>[];
   Future<Map<int, EnteFile>>? _searchFiles;
   Future<Set<int>>? _excludedFileIDs;
@@ -1390,7 +1396,7 @@ class _PickerState extends State<_Picker> with WidgetsBindingObserver {
       disableSelection: _isBusy,
       emptyState: Center(child: Text(context.strings.noResultsFound)),
       galleryType: GalleryType.homepage,
-      enableFileGrouping: _searchResult?.type() != ResultType.magic,
+      enableFileGrouping: !_isRankedResult,
       reloadDebounceTime: const Duration(seconds: 2),
       reloadDebounceExecutionInterval: const Duration(seconds: 5),
       priorityReloadDebounceTime: const Duration(milliseconds: 200),
@@ -1504,7 +1510,7 @@ class _PickerState extends State<_Picker> with WidgetsBindingObserver {
                 ),
               ),
       );
-    } else if (_searchResult?.type() == ResultType.magic) {
+    } else if (_isRankedResult) {
       content = withGalleryTopBoundary(gallery(files: localResultFiles));
     } else {
       content = gallery(files: localResultFiles);

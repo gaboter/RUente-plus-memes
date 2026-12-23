@@ -15,7 +15,10 @@ class OfflineFilesDB with SqlDbBase {
 
   static final OfflineFilesDB instance = OfflineFilesDB._privateConstructor();
 
-  static const List<String> _migrationScripts = [createOfflineFileKeyMapTable];
+  static const List<String> _migrationScripts = [
+    createOfflineFileKeyMapTable,
+    createImageTextTable,
+  ];
 
   Future<SqliteDatabase>? _sqliteAsyncDBFuture;
 
@@ -140,6 +143,34 @@ class OfflineFilesDB with SqlDbBase {
         for (final entry in newIds.entries) [entry.value, entry.key],
       ],
     );
+  }
+
+  Future<void> putImageText(int localIntId, String text) async {
+    final db = await asyncDB;
+    await db.execute(
+      'INSERT OR REPLACE INTO $imageTextTable ($imageTextIntIdColumn, $imageTextTextColumn) VALUES (?, ?)',
+      [localIntId, text],
+    );
+  }
+
+  Future<Set<int>> getImageTextIds() async {
+    final db = await asyncDB;
+    final rows = await db.getAll(
+      'SELECT $imageTextIntIdColumn FROM $imageTextTable',
+    );
+    return {for (final row in rows) row[imageTextIntIdColumn] as int};
+  }
+
+  /// Pictures with some text on them.
+  Future<Map<int, String>> getImageTexts() async {
+    final db = await asyncDB;
+    final rows = await db.getAll(
+      "SELECT * FROM $imageTextTable WHERE $imageTextTextColumn != ''",
+    );
+    return {
+      for (final row in rows)
+        row[imageTextIntIdColumn] as int: row[imageTextTextColumn] as String,
+    };
   }
 
   Iterable<List<T>> _chunkSqlBindParams<T>(List<T> values) sync* {

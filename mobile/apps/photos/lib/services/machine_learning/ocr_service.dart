@@ -133,6 +133,15 @@ class OcrService with WidgetsBindingObserver {
     }
   }
 
+  /// Keeps the models loaded for many pictures in a row, also in background.
+  Future<void> runBatch(Future<void> Function() body) async {
+    try {
+      await _withModels(body);
+    } finally {
+      if (_isAndroid && _viewerCount == 0) _requestModelUnload();
+    }
+  }
+
   OcrBackendKind _chooseBackendKind() {
     final kind = _preferredBackendKind();
     _logger.info("Using the ${kind.name} OCR backend");

@@ -12,7 +12,7 @@ import "package:synchronized/synchronized.dart";
 
 class RustOcrBackend implements OcrBackend {
   static final _logger = Logger("RustOcrBackend");
-  static const _modelVersion = "pp-ocrv5-fixed-v1";
+  static const _modelVersion = "pp-ocrv5-eslav-v1";
 
   final _engineLock = Lock();
   final _retiredEngines = <OcrEngine>[];

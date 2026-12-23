@@ -53,6 +53,7 @@ import "package:photos/services/date_parse_service.dart";
 import "package:photos/services/filter/db_filters.dart";
 import "package:photos/services/location_service.dart";
 import "package:photos/services/machine_learning/face_ml/person/person_service.dart";
+import "package:photos/services/machine_learning/ocr/image_text_service.dart";
 import 'package:photos/services/machine_learning/semantic_search/semantic_search_service.dart';
 import "package:photos/services/memories_cache_service.dart";
 import "package:photos/services/photos_contacts_service.dart";
@@ -1842,46 +1843,62 @@ class SearchService {
       return searchResults;
     }
     if (files.isNotEmpty && resultForQuery == query) {
-      searchResults.add(
-        GenericSearchResult(
-          ResultType.magic,
-          query,
-          files,
-          onResultTap: (context) {
-            routeToPage(
-              context,
-              MagicResultScreen(
-                files,
-                name: query,
-                enableGrouping: false,
-                heroTag: GenericSearchResult(
-                  ResultType.magic,
-                  query,
-                  files,
-                  hierarchicalSearchFilter: MagicFilter(
-                    filterName: query,
-                    occurrence: kMostRelevantFilter,
-                    matchedUploadedIDs: filesToUploadedFileIDs(files),
-                  ),
-                ).heroTag(),
-                magicFilter: MagicFilter(
-                  filterName: query,
-                  occurrence: kMostRelevantFilter,
-                  matchedUploadedIDs: filesToUploadedFileIDs(files),
-                ),
-              ),
-              useFadeTransition: true,
-            );
-          },
-          hierarchicalSearchFilter: MagicFilter(
-            filterName: query,
-            occurrence: kMostRelevantFilter,
-            matchedUploadedIDs: filesToUploadedFileIDs(files),
-          ),
-        ),
-      );
+      searchResults.add(_rankedResult(ResultType.magic, query, files));
     }
     return searchResults;
+  }
+
+  /// Pictures with the searched text on them.
+  Future<List<GenericSearchResult>> getImageTextResults(String query) async {
+    if (!isLocalGalleryMode) return [];
+    final files = await ImageTextService.instance.search(query);
+    return [
+      if (files.isNotEmpty) _rankedResult(ResultType.imageText, query, files),
+    ];
+  }
+
+  /// [files] are sorted by how well they fit, so they are not grouped by date.
+  GenericSearchResult _rankedResult(
+    ResultType type,
+    String query,
+    List<EnteFile> files,
+  ) {
+    return GenericSearchResult(
+      type,
+      query,
+      files,
+      onResultTap: (context) {
+        routeToPage(
+          context,
+          MagicResultScreen(
+            files,
+            name: query,
+            enableGrouping: false,
+            heroTag: GenericSearchResult(
+              type,
+              query,
+              files,
+              hierarchicalSearchFilter: MagicFilter(
+                filterName: query,
+                occurrence: kMostRelevantFilter,
+                matchedUploadedIDs: filesToUploadedFileIDs(files),
+              ),
+            ).heroTag(),
+            magicFilter: MagicFilter(
+              filterName: query,
+              occurrence: kMostRelevantFilter,
+              matchedUploadedIDs: filesToUploadedFileIDs(files),
+            ),
+          ),
+          useFadeTransition: true,
+        );
+      },
+      hierarchicalSearchFilter: MagicFilter(
+        filterName: query,
+        occurrence: kMostRelevantFilter,
+        matchedUploadedIDs: filesToUploadedFileIDs(files),
+      ),
+    );
   }
 
   // Debug only; do not use in production.

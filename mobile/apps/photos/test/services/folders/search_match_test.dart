@@ -1,16 +1,29 @@
 import "package:flutter_test/flutter_test.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/models/search/search_match.dart";
+import "package:photos/services/machine_learning/semantic_search/search_alternatives.dart";
 
 void main() {
-  test("confidence is a half at the threshold and grows with similarity", () {
-    expect(SearchMatch.confidence(SearchMatch.standardSimilarity), 0.5);
-    expect(SearchMatch.confidence(0.27), closeTo(0.73, 0.01));
-    expect(SearchMatch.confidence(0.33), inExclusiveRange(0.95, 1));
-    for (final percent in [10, 50, 95]) {
-      final similarity = SearchMatch.similarityOf(percent / 100);
-      expect(SearchMatch.confidence(similarity), closeTo(percent / 100, 1e-9));
-    }
+  test("photos far behind the best ones are not sure", () {
+    // Leads of a real search for a cat: cats, then other pictures.
+    final confidences = SearchMatch.confidences([0.047, 0.046, 0.025, 0.011]);
+    expect(confidences.first, greaterThan(0.9));
+    expect(confidences[2], greaterThan(0.5));
+    expect(confidences.last, lessThan(0.25));
+  });
+
+  test("weak leads are not sure when there is nothing better", () {
+    expect(SearchMatch.confidences([0.005, 0.004]).first, lessThan(0.5));
+    expect(SearchMatch.confidences([]), isEmpty);
+  });
+
+  test("a query does not compete with its own meaning", () {
+    const alternatives = [
+      [1.0, 0.0, 0.0],
+      [0.0, 1.0, 0.0],
+      [0.0, 0.0, 1.0],
+    ];
+    expect(rivalsOf([0.9, 0.1, 0.0], alternatives), alternatives.sublist(1));
   });
 
   test("details see the matches of the results opened last", () {

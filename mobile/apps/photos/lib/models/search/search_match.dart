@@ -10,29 +10,34 @@ enum ImageTextMatch { similar, words, phrase }
 
 /// Why a file was found by [query].
 class SearchMatch {
-  /// Similarity from which photos are found by default.
-  static const standardSimilarity = 0.245;
-  static const _steepness = 40;
-
   final String query;
 
-  /// What the network says about the picture's content, about 0.15 … 0.35.
-  final double? similarity;
+  /// How sure the network is of the picture's content, 0 … 1.
+  final double? confidence;
   final ImageTextMatch? text;
 
-  const SearchMatch.content(this.query, double this.similarity) : text = null;
+  const SearchMatch.content(this.query, double this.confidence) : text = null;
 
   const SearchMatch.text(this.query, ImageTextMatch this.text)
-    : similarity = null;
+    : confidence = null;
 
-  /// [similarity] as 0 … 1 with 0.5 at [standardSimilarity]. The network
-  /// gives no real probability, so this is only a readable scale.
-  static double confidence(double similarity) =>
-      1 / (1 + exp(-_steepness * (similarity - standardSimilarity)));
-
-  /// The opposite of [confidence].
-  static double similarityOf(double confidence) =>
-      standardSimilarity - log(1 / confidence - 1) / _steepness;
+  /// Confidences of photos by their [leads] over other descriptions, sorted
+  /// the best first. The network gives no real probability: 0.5 is half of the
+  /// lead of the best photos, which is where a query's tail usually begins, but
+  /// a weak lead is never sure even if there is nothing better.
+  static List<double> confidences(List<double> leads) {
+    const weakLead = 0.012;
+    const steepness = 3;
+    if (leads.isEmpty) return const [];
+    final best = leads.take(3).toList();
+    final middle = max(
+      weakLead,
+      best.reduce((sum, lead) => sum + lead) / best.length / 2,
+    );
+    return [
+      for (final lead in leads) 1 / (1 + exp(-steepness * (lead / middle - 1))),
+    ];
+  }
 }
 
 /// Matches of the search results that are open now, for a photo's details.

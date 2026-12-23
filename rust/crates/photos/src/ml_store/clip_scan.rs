@@ -5,6 +5,7 @@ use super::{Error, Index, MlStore, Result};
 use crate::face_clustering::dot;
 
 const SCAN_PAGE: NonZeroUsize = NonZeroUsize::new(1000).unwrap();
+const RIVAL_SHARPNESS: f64 = 60.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClipQuery {
@@ -24,15 +25,63 @@ impl MlStore {
         queries: &[ClipQuery],
     ) -> Result<Vec<Vec<ClipSimilarity>>> {
         for query in queries {
-            if query.embedding.len() != Index::Clip.dims() {
-                return Err(Error::InvalidArgument(format!(
-                    "clip query has {} values, expected {}",
-                    query.embedding.len(),
-                    Index::Clip.dims()
-                )));
-            }
+            check_dimensions(&query.embedding)?;
         }
         let mut similarities = vec![Vec::new(); queries.len()];
+        self.for_each_clip(|file_id, embedding| {
+            for (query, matches) in queries.iter().zip(&mut similarities) {
+                let similarity = dot(embedding, &query.embedding);
+                if similarity >= query.minimum_similarity {
+                    matches.push(ClipSimilarity {
+                        file_id,
+                        similarity,
+                    });
+                }
+            }
+        })?;
+        for matches in &mut similarities {
+            sort_best_first(matches);
+        }
+        Ok(similarities)
+    }
+
+    /// Files more similar to `query` than to the `alternatives` on the whole,
+    /// with the lead as the similarity.
+    ///
+    /// A query has some similarity to every picture, and pictures such as
+    /// screens with text have more of it to any query. Comparing with other
+    /// descriptions cancels that out.
+    pub fn scan_clip_leads(
+        &self,
+        query: &[f32],
+        alternatives: &[Vec<f32>],
+    ) -> Result<Vec<ClipSimilarity>> {
+        check_dimensions(query)?;
+        if alternatives.is_empty() {
+            return Err(Error::InvalidArgument("no alternatives".to_owned()));
+        }
+        for alternative in alternatives {
+            check_dimensions(alternative)?;
+        }
+        let mut leads = Vec::new();
+        self.for_each_clip(|file_id, embedding| {
+            let rivals: Vec<f64> = alternatives
+                .iter()
+                .map(|alternative| dot(embedding, alternative))
+                .collect();
+            let similarity = dot(embedding, query) - soft_maximum(&rivals);
+            if similarity > 0.0 {
+                leads.push(ClipSimilarity {
+                    file_id,
+                    similarity,
+                });
+            }
+        })?;
+        sort_best_first(&mut leads);
+        Ok(leads)
+    }
+
+    fn for_each_clip(&self, mut visit: impl FnMut(i64, &[f32])) -> Result<()> {
         let mut before_file_id = None;
         loop {
             let page = self.db.get_clip_rows_before(before_file_id, SCAN_PAGE)?;
@@ -44,22 +93,37 @@ impl MlStore {
                 let Some(embedding) = decode_clip(&row.file_id.to_string(), &row.embedding) else {
                     continue;
                 };
-                for (query, matches) in queries.iter().zip(&mut similarities) {
-                    let similarity = dot(&embedding, &query.embedding);
-                    if similarity >= query.minimum_similarity {
-                        matches.push(ClipSimilarity {
-                            file_id: row.file_id,
-                            similarity,
-                        });
-                    }
-                }
+                visit(row.file_id, &embedding);
             }
         }
-        for matches in &mut similarities {
-            matches.sort_by(|first, second| second.similarity.total_cmp(&first.similarity));
-        }
-        Ok(similarities)
+        Ok(())
     }
+}
+
+fn check_dimensions(embedding: &[f32]) -> Result<()> {
+    if embedding.len() == Index::Clip.dims() {
+        return Ok(());
+    }
+    Err(Error::InvalidArgument(format!(
+        "clip query has {} values, expected {}",
+        embedding.len(),
+        Index::Clip.dims()
+    )))
+}
+
+fn sort_best_first(matches: &mut [ClipSimilarity]) {
+    matches.sort_by(|first, second| second.similarity.total_cmp(&first.similarity));
+}
+
+/// Between the mean and the maximum of `values`.
+fn soft_maximum(values: &[f64]) -> f64 {
+    let maximum = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let mean = values
+        .iter()
+        .map(|value| (RIVAL_SHARPNESS * (value - maximum)).exp())
+        .sum::<f64>()
+        / values.len() as f64;
+    maximum + mean.ln() / RIVAL_SHARPNESS
 }
 
 #[cfg(test)]
@@ -199,5 +263,28 @@ mod tests {
                 .unwrap(),
             [vec![], vec![]]
         );
+    }
+
+    #[test]
+    fn leads_keep_files_closer_to_the_query_than_to_the_alternatives() {
+        let (_directory, store) = open();
+        let mut rows = vec![scoring(1, 0.5), scoring(2, 0.75), scoring(3, 0.5)];
+        rows[1].embedding[1] = 0.5;
+        rows[2].embedding[1] = 0.75;
+        store.db().insert_clip_rows(&rows).unwrap();
+        let axis = |hot| one_hot(CLIP_EMBEDDING_DIMENSIONS, hot);
+
+        let leads = store.scan_clip_leads(&axis(0), &[axis(1)]).unwrap();
+
+        assert_eq!(leads, [scored(1, 0.5), scored(2, 0.25)]);
+        assert!(store.scan_clip_leads(&axis(0), &[]).is_err());
+        assert!(store.scan_clip_leads(&[1.0], &[axis(1)]).is_err());
+    }
+
+    #[test]
+    fn soft_maximum_is_between_the_mean_and_the_maximum() {
+        assert!((super::soft_maximum(&[0.2, 0.2]) - 0.2).abs() < 1e-9);
+        let value = super::soft_maximum(&[0.1, 0.3]);
+        assert!(value > 0.2 && value < 0.3);
     }
 }

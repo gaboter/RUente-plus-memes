@@ -5458,7 +5458,7 @@
   "albumSearchHint": "Поиск в «{name}»",
   "searchMatchConfidence": "Уверенность нейросети: {percent}%",
   "searchMatchQuery": "Запрос: «{query}»",
-  "searchMatchSimilarity": "Сходство {value}, сейчас в поиск попадают от {percent}%",
+  "searchMatchMinimum": "Сейчас в поиск попадают фото от {percent}%",
   "searchMatchTextPhrase": "В тексте на фото есть вся фраза",
   "searchMatchTextWords": "В тексте на фото есть все слова",
   "searchMatchTextSimilar": "В тексте на фото есть похожие слова",

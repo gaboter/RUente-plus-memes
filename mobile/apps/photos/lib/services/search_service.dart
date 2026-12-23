@@ -1851,7 +1851,7 @@ class SearchService {
           [for (final match in files) match.file],
           {
             for (final match in files)
-              ?match.file.localID: SearchMatch.content(query, match.similarity),
+              ?match.file.localID: SearchMatch.content(query, match.confidence),
           },
         ),
       );

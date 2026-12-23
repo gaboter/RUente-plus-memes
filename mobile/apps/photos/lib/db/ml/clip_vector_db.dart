@@ -1,7 +1,6 @@
 import "package:flutter_rust_bridge/flutter_rust_bridge.dart" show Int64List;
 import "package:logging/logging.dart";
 import "package:photos/db/ml/db.dart";
-import "package:photos/services/machine_learning/semantic_search/query_result.dart";
 import "package:photos/src/rust/api/ml_db_api.dart" as rust;
 
 class ClipVectorDB {
@@ -36,29 +35,6 @@ class ClipVectorDB {
     _logger.info(
       "Clip vector index warmed up with ${stats.liveCount} vectors in ${stopwatch.elapsedMilliseconds} ms",
     );
-  }
-
-  Future<List<QueryResult>> searchSimilaritiesWithinThreshold(
-    List<double> query,
-    double minimumSimilarity,
-  ) async {
-    if (!await isReady()) {
-      throw StateError(
-        "ClipVectorDB index is not filled, cannot run similarity search",
-      );
-    }
-    final matches = await (await _mlDataDB.store).search(
-      index: rust.Index.clip,
-      query: query,
-      limit: null,
-      maxDistance: 1.0 - minimumSimilarity,
-      exact: true,
-      allowedKeys: null,
-    );
-    return [
-      for (final match in matches)
-        QueryResult(int.parse(match.key), 1.0 - match.distance),
-    ];
   }
 
   Future<List<rust.Group>> similarGroups(

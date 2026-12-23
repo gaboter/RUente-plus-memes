@@ -14,8 +14,8 @@ import "package:photos/service_locator.dart";
 import "package:photos/services/collections_service.dart";
 import "package:photos/services/machine_learning/ml_exceptions.dart";
 import "package:photos/services/machine_learning/ml_model_download_service.dart";
-import "package:photos/services/machine_learning/semantic_search/clip_similarity_scan.dart";
 import "package:photos/services/machine_learning/semantic_search/query_result.dart";
+import "package:photos/services/machine_learning/semantic_search/search_alternatives.dart";
 import "package:photos/services/machine_learning/webgpu_execution_policy.dart";
 import "package:photos/services/search_service.dart";
 import "package:photos/src/rust/api/ml_db_api.dart" as rust;
@@ -23,7 +23,7 @@ import "package:photos/src/rust/api/ml_indexing_api.dart" as rust_ml;
 import "package:shared_preferences/shared_preferences.dart";
 import "package:synchronized/synchronized.dart";
 
-typedef ScoredFile = ({EnteFile file, double similarity});
+typedef ScoredFile = ({EnteFile file, double confidence});
 
 class SemanticSearchService {
   static final _logger = Logger("SemanticSearchService");
@@ -33,7 +33,8 @@ class SemanticSearchService {
       SemanticSearchService._privateConstructor();
 
   final LRUMap<String, List<double>> _queryEmbeddingCache = LRUMap(20);
-  // Calibrated for M-CLIP (was 0.175 for MobileCLIP).
+  List<List<double>>? _alternativeEmbeddings;
+
   MLDataDB get _mlDataDB =>
       isLocalGalleryMode ? MLDataDB.localGalleryInstance : MLDataDB.instance;
   ClipVectorDB get _vectorDB => isLocalGalleryMode
@@ -65,6 +66,7 @@ class SemanticSearchService {
 
     unawaited(_prepareVectorDbForSearch());
     await _loadTextModel();
+    if (_textModelIsLoaded) await _alternatives();
   }
 
   bool isMagicSearchEnabledAndReady() {
@@ -147,6 +149,7 @@ class SemanticSearchService {
     await clearIndexes();
     await magicCacheService.clearMagicCache();
     _queryEmbeddingCache.clear();
+    _alternativeEmbeddings = null;
     await preferences.setString(_kClipIndexModelId, clipModelId);
   }
 
@@ -157,41 +160,35 @@ class SemanticSearchService {
     _logger.info("Indexes cleared");
   }
 
-  Future<List<ScoredFile>> getMatchingFiles(
-    String query, {
-    double? similarityThreshold,
-  }) async {
-    bool showThreshold = false;
-    if (query.startsWith(RegExp(r"0\.\d+"))) {
-      final parts = query.split(" ");
-      final threshold = double.tryParse(parts[0]);
-      if (parts.length > 1 && threshold != null) {
-        similarityThreshold = threshold;
-        query = parts.sublist(1).join(" ");
-        showThreshold = true;
-      }
-    }
-    final textEmbedding = await _getTextEmbedding(query);
-
-    final minimumSimilarity =
-        similarityThreshold ??
-        SearchMatch.similarityOf(localSettings.searchMinimumConfidence / 100);
-    final similarityResults = await _getSimilarities(
-      {query: textEmbedding},
-      minimumSimilarityMap: {query: minimumSimilarity},
+  Future<List<ScoredFile>> getMatchingFiles(String query) async {
+    final embedding = meanEmbedding([
+      for (final wording in searchWordings(query))
+        await _getTextEmbedding(wording),
+    ]);
+    final startTime = DateTime.now();
+    final leads = await (await _mlDataDB.store).scanClipLeads(
+      query: Float32List.fromList(embedding),
+      alternatives: [
+        for (final rival in rivalsOf(embedding, await _alternatives()))
+          Float32List.fromList(rival),
+      ],
     );
-    final queryResults = similarityResults[query] ?? <QueryResult>[];
-    final Map<int, double> fileIDToScoreMap = {};
-    for (final result in queryResults) {
-      fileIDToScoreMap[result.id] = result.score;
-    }
+    _logger.info(
+      "Compared photos with a query in "
+      "${DateTime.now().difference(startTime).inMilliseconds}ms",
+    );
+    final confidences = SearchMatch.confidences([
+      for (final lead in leads) lead.similarity,
+    ]);
+    final minimum = localSettings.searchMinimumConfidence / 100;
+    final queryResults = [
+      for (final (index, lead) in leads.indexed)
+        if (confidences[index] >= minimum)
+          QueryResult(lead.fileId, confidences[index]),
+    ];
 
     if (isLocalGalleryMode) {
-      return _getLocalGalleryMatchingFiles(
-        queryResults,
-        fileIDToScoreMap,
-        showThreshold,
-      );
+      return _getLocalGalleryMatchingFiles(queryResults);
     }
 
     final filesMap = await FilesDB.instance.getFileIDToFileFromIDs(
@@ -207,11 +204,7 @@ class SemanticSearchService {
     for (final result in queryResults) {
       final file = filesMap[result.id];
       if (file != null && !ignoredCollections.contains(file.collectionID)) {
-        if (showThreshold) {
-          file.debugCaption =
-              "${fileIDToScoreMap[result.id]?.toStringAsFixed(3)}";
-        }
-        results.add((file: file, similarity: result.score));
+        results.add((file: file, confidence: result.score));
       }
 
       if (file == null) {
@@ -230,8 +223,6 @@ class SemanticSearchService {
 
   Future<List<ScoredFile>> _getLocalGalleryMatchingFiles(
     List<QueryResult> queryResults,
-    Map<int, double> fileIDToScoreMap,
-    bool showThreshold,
   ) async {
     final localIdMap = await OfflineFilesDB.instance.getLocalIdsForIntIds(
       queryResults.map((e) => e.id),
@@ -253,11 +244,7 @@ class SemanticSearchService {
       final localId = localIdMap[result.id];
       final file = localId != null ? localIdToFile[localId] : null;
       if (file != null && !ignoredCollections.contains(file.collectionID)) {
-        if (showThreshold) {
-          file.debugCaption =
-              "${fileIDToScoreMap[result.id]?.toStringAsFixed(3)}";
-        }
-        results.add((file: file, similarity: result.score));
+        results.add((file: file, confidence: result.score));
       } else {
         deletedEntries.add(result.id);
       }
@@ -342,6 +329,9 @@ class SemanticSearchService {
   /// Throws [ModelsNotDownloadedException] when the models are missing.
   Future<List<double>> embedText(String text) => _getTextEmbedding(text);
 
+  Future<List<List<double>>> _alternatives() async => _alternativeEmbeddings ??=
+      [for (final text in kSearchAlternatives) await _encodeText(text)];
+
   Future<List<double>> _getTextEmbedding(String query) async {
     _logger.info("Searching for ${kDebugMode ? query : ''}");
     final cachedResult = _queryEmbeddingCache.get(query);
@@ -406,74 +396,5 @@ class SemanticSearchService {
     } on rust_ml.RustMlError_ModelDownloadNetwork catch (e) {
       throw ModelDownloadNetworkException(e.message);
     }
-  }
-
-  Future<Map<String, List<QueryResult>>> _getSimilarities(
-    Map<String, List<double>> textQueryToEmbeddingMap, {
-    required Map<String, double> minimumSimilarityMap,
-  }) async {
-    if (await _canUseVectorDbForSearch()) {
-      final startTime = DateTime.now();
-      try {
-        final queryResults = await _computeSimilaritiesWithVectorDb(
-          textQueryToEmbeddingMap,
-          minimumSimilarityMap,
-        );
-        final endTime = DateTime.now();
-        _logger.info(
-          "computingSimilarities (vector index) took for ${textQueryToEmbeddingMap.length} queries " +
-              (endTime.millisecondsSinceEpoch -
-                      startTime.millisecondsSinceEpoch)
-                  .toString() +
-              "ms",
-        );
-        return queryResults;
-      } catch (e, s) {
-        _logger.severe(
-          "VectorDB similarity search failed, falling back to a full scan",
-          e,
-          s,
-        );
-      }
-    }
-
-    final startTime = DateTime.now();
-    final Map<String, List<QueryResult>> queryResults = await ClipSimilarityScan
-        .instance
-        .computeSimilarities(textQueryToEmbeddingMap, minimumSimilarityMap);
-    final endTime = DateTime.now();
-    _logger.info(
-      "computingSimilarities (full scan) took for ${textQueryToEmbeddingMap.length} queries " +
-          (endTime.millisecondsSinceEpoch - startTime.millisecondsSinceEpoch)
-              .toString() +
-          "ms",
-    );
-    return queryResults;
-  }
-
-  Future<Map<String, List<QueryResult>>> _computeSimilaritiesWithVectorDb(
-    Map<String, List<double>> textQueryToEmbeddingMap,
-    Map<String, double> minimumSimilarityMap,
-  ) async {
-    final queryResults = <String, List<QueryResult>>{};
-    for (final entry in textQueryToEmbeddingMap.entries) {
-      final query = entry.key;
-      final minimumSimilarity = minimumSimilarityMap[query]!;
-      final textEmbedding = entry.value;
-      queryResults[query] = await _vectorDB.searchSimilaritiesWithinThreshold(
-        textEmbedding,
-        minimumSimilarity,
-      );
-    }
-    return queryResults;
-  }
-
-  Future<bool> _canUseVectorDbForSearch() async {
-    if (!flagService.hasGrantedMLConsent) return false;
-    if (await _vectorDB.isReady()) return true;
-    // Keep interactive search responsive: prepare/migrate in the background and
-    // immediately fall back to a full similarity scan for this request.
-    unawaited(_prepareVectorDbForSearch());
-    return false;
   }
 }

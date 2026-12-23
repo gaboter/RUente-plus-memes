@@ -878,6 +878,14 @@ impl MlStore {
         Ok(self.inner.scan_clip_similarities(&queries)?)
     }
 
+    pub fn scan_clip_leads(
+        &self,
+        query: Vec<f32>,
+        alternatives: Vec<Vec<f32>>,
+    ) -> Result<Vec<ClipSimilarity>, MlDbError> {
+        Ok(self.inner.scan_clip_leads(&query, &alternatives)?)
+    }
+
     pub fn discover_matches(
         &self,
         queries: Vec<DiscoverQuery>,

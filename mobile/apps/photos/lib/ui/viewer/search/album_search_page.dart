@@ -11,6 +11,7 @@ import "package:photos/models/device_collection.dart";
 import "package:photos/models/search/generic_search_result.dart";
 import "package:photos/models/search/hierarchical/magic_filter.dart";
 import "package:photos/models/search/scoped_search_results.dart";
+import "package:photos/models/search/search_match.dart";
 import "package:photos/models/search/search_result.dart";
 import "package:photos/services/folders/device_album_files.dart";
 import "package:photos/services/search_query_service.dart";
@@ -116,6 +117,9 @@ class _AlbumSearchPageState extends State<AlbumSearchPage> {
               name: result.name(),
               heroTag: result.heroTag(),
               magicFilter: filter,
+              matches:
+                  result.params[kSearchMatches] as Map<String, SearchMatch>? ??
+                  const {},
             )
           : SearchResultPage(result),
     );

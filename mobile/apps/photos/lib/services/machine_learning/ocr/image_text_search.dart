@@ -1,5 +1,7 @@
 import "dart:math";
 
+import "package:photos/models/search/search_match.dart";
+
 /// Latin letters (and a few symbols) that look like Russian ones. Recognition
 /// mixes them up ("HET" for "НЕТ"), so both the text and the query are written
 /// with one set of letters before they are compared.
@@ -36,10 +38,6 @@ String foldImageText(String text) {
 
 /// What the user typed, ready to be compared with many texts.
 class ImageTextQuery {
-  static const phraseScore = 3;
-  static const wordsScore = 2;
-  static const similarScore = 1;
-
   final List<String> _words;
   final String _phrase;
 
@@ -52,45 +50,44 @@ class ImageTextQuery {
 
   bool get isEmpty => _phrase.length < 2;
 
-  /// 0 if [foldedText] (see [foldImageText]) does not fit, else how well.
-  int score(String foldedText) {
-    if (isEmpty || foldedText.isEmpty) return 0;
+  /// How well [foldedText] (see [foldImageText]) fits; null if it does not.
+  ImageTextMatch? score(String foldedText) {
+    if (isEmpty || foldedText.isEmpty) return null;
     // Recognition also loses spaces, so longer pieces are looked up without.
     final squashed = foldedText.replaceAll(" ", "");
-    if (_phrase.length >= 6 && squashed.contains(_phrase)) return phraseScore;
+    if (_phrase.length >= 6 && squashed.contains(_phrase)) {
+      return ImageTextMatch.phrase;
+    }
 
     // A long phrase typed from memory may have a wrong word in it.
     var missesLeft = _words.length ~/ 4;
-    var result = wordsScore;
+    var result = ImageTextMatch.words;
     for (final word in _words) {
-      final wordScore = _scoreWord(word, foldedText, squashed);
-      if (wordScore == 0) {
-        if (missesLeft-- == 0) return 0;
-        result = similarScore;
-      }
-      result = min(result, wordScore == 0 ? similarScore : wordScore);
+      final match = _scoreWord(word, foldedText, squashed);
+      if (match == null && missesLeft-- == 0) return null;
+      if (match != ImageTextMatch.words) result = ImageTextMatch.similar;
     }
     return result;
   }
 
-  static int _scoreWord(String word, String text, String squashed) {
+  static ImageTextMatch? _scoreWord(String word, String text, String squashed) {
     if (word.length <= 3) {
-      return " $text ".contains(" $word ") ? wordsScore : 0;
+      return " $text ".contains(" $word ") ? ImageTextMatch.words : null;
     }
-    if (" $text".contains(" $word")) return wordsScore;
+    if (" $text".contains(" $word")) return ImageTextMatch.words;
     if (word.length <= 5) {
       return text.split(" ").any((token) => _isCloseToken(word, token))
-          ? similarScore
-          : 0;
+          ? ImageTextMatch.similar
+          : null;
     }
-    if (squashed.contains(word)) return wordsScore;
+    if (squashed.contains(word)) return ImageTextMatch.words;
     // Another form of the word: "работать", "работаю".
     if (" $text".contains(" ${word.substring(0, word.length - 2)}")) {
-      return similarScore;
+      return ImageTextMatch.similar;
     }
     return containsApproximately(squashed, word, word.length >= 9 ? 2 : 1)
-        ? similarScore
-        : 0;
+        ? ImageTextMatch.similar
+        : null;
   }
 
   static bool _isCloseToken(String word, String token) =>
@@ -147,13 +144,16 @@ bool containsApproximately(String text, String word, int maxErrors) {
 }
 
 /// Ids of the texts that fit [query], with their scores.
-Map<int, int> searchImageTexts(Map<int, String> foldedTexts, String query) {
+Map<int, ImageTextMatch> searchImageTexts(
+  Map<int, String> foldedTexts,
+  String query,
+) {
   final parsed = ImageTextQuery(query);
-  final result = <int, int>{};
+  final result = <int, ImageTextMatch>{};
   if (parsed.isEmpty) return result;
   for (final entry in foldedTexts.entries) {
     final score = parsed.score(entry.value);
-    if (score > 0) result[entry.key] = score;
+    if (score != null) result[entry.key] = score;
   }
   return result;
 }

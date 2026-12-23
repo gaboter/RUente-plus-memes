@@ -11,6 +11,7 @@ import 'package:photos/models/file/file.dart';
 import 'package:photos/models/file_load_result.dart';
 import 'package:photos/models/gallery_type.dart';
 import "package:photos/models/search/hierarchical/magic_filter.dart";
+import "package:photos/models/search/search_match.dart";
 import 'package:photos/models/selected_files.dart';
 import "package:photos/service_locator.dart" show isLocalGalleryMode;
 import 'package:photos/ui/viewer/actions/file_selection_overlay_bar.dart';
@@ -33,6 +34,9 @@ class MagicResultScreen extends StatefulWidget {
   final Map<int, int> fileIdToPosMap;
   final MagicFilter magicFilter;
 
+  /// Shown in the details of a photo opened from here, by local id.
+  final Map<String, SearchMatch> matches;
+
   static const GalleryType appBarType = GalleryType.magic;
   static const GalleryType overlayType = GalleryType.magic;
 
@@ -43,6 +47,7 @@ class MagicResultScreen extends StatefulWidget {
     this.enableGrouping = false,
     this.fileIdToPosMap = const {},
     this.heroTag = "",
+    this.matches = const {},
     super.key,
   });
 
@@ -53,6 +58,7 @@ class MagicResultScreen extends StatefulWidget {
 class _MagicResultScreenState extends State<MagicResultScreen> {
   final _selectedFiles = SelectedFiles();
   late final List<EnteFile> files;
+  late final _matches = Map.of(widget.matches);
   late final StreamSubscription<LocalPhotosUpdatedEvent> _filesUpdatedEvent;
   late final StreamSubscription<MagicSortChangeEvent> _magicSortChangeEvent;
   late final Logger _logger = Logger("_MagicResultScreenState");
@@ -65,6 +71,7 @@ class _MagicResultScreenState extends State<MagicResultScreen> {
   @override
   void initState() {
     super.initState();
+    OpenSearchMatches.instance.add(_matches);
     files = List.of(widget.files);
     _enableGrouping = widget.enableGrouping;
     fileIDToRelevantPos = getFileIDToRelevantPos();
@@ -175,6 +182,7 @@ class _MagicResultScreenState extends State<MagicResultScreen> {
 
   @override
   void dispose() {
+    OpenSearchMatches.instance.remove(_matches);
     _filesUpdatedEvent.cancel();
     _magicSortChangeEvent.cancel();
     super.dispose();

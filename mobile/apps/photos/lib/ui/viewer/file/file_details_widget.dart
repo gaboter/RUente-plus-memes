@@ -19,6 +19,7 @@ import 'package:photos/models/file/file.dart';
 import 'package:photos/models/file/file_type.dart';
 import "package:photos/models/location/location.dart";
 import "package:photos/models/metadata/file_magic.dart";
+import "package:photos/models/search/search_match.dart";
 import "package:photos/module/download/file.dart";
 import "package:photos/module/metadata/exif.dart";
 import "package:photos/module/metadata/video.dart";
@@ -33,6 +34,7 @@ import 'package:photos/ui/viewer/file_details/exif_item_widgets.dart';
 import "package:photos/ui/viewer/file_details/file_info_faces_item_widget.dart";
 import "package:photos/ui/viewer/file_details/file_properties_item_widget.dart";
 import "package:photos/ui/viewer/file_details/preview_properties_item_widget.dart";
+import "package:photos/ui/viewer/file_details/search_match_item_widget.dart";
 import "package:photos/ui/viewer/file_details/video_exif_item.dart";
 
 class FileDetailsWidget extends StatefulWidget {
@@ -169,6 +171,13 @@ class _FileDetailsWidgetState extends State<FileDetailsWidget> {
     final hasPreview =
         widget.file.uploadedFileID != null &&
         fileDataService.previewIds.containsKey(widget.file.uploadedFileID);
+    final searchMatch = OpenSearchMatches.instance.of(file);
+    if (searchMatch != null) {
+      fileDetailsTiles.addAll([
+        MenuGroupComponent(items: [SearchMatchItemWidget(searchMatch)]),
+        const SizedBox(height: Spacing.xxl),
+      ]);
+    }
     fileDetailsTiles.addAll([
       MenuGroupComponent(
         items: [
@@ -199,7 +208,6 @@ class _FileDetailsWidgetState extends State<FileDetailsWidget> {
         const SizedBox(height: Spacing.xxl),
       ]);
     }
-
 
     if (!file.isTrash) {
       fileDetailsTiles.addAll([

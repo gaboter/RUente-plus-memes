@@ -1,4 +1,5 @@
 import "package:flutter_test/flutter_test.dart";
+import "package:photos/models/search/search_match.dart";
 import "package:photos/services/machine_learning/ocr/image_text_search.dart";
 
 /// Texts as the recognizer returned them for real pictures.
@@ -42,8 +43,8 @@ void main() {
       1: foldImageText("украли твои коды"),
       2: foldImageText("украл твой код"),
     }, "украл твой код");
-    expect(scores[2], ImageTextQuery.phraseScore);
-    expect(scores[1] ?? 0, lessThan(ImageTextQuery.phraseScore));
+    expect(scores[2], ImageTextMatch.phrase);
+    expect(scores[1], isNot(ImageTextMatch.phrase));
   });
 
   test("thousands of texts are searched quickly", () {

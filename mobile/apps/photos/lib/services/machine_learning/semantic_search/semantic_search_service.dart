@@ -9,6 +9,7 @@ import "package:photos/db/ml/db.dart";
 import "package:photos/db/offline_files_db.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/models/ml/ml_versions.dart";
+import "package:photos/models/search/search_match.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/collections_service.dart";
 import "package:photos/services/machine_learning/ml_exceptions.dart";
@@ -22,6 +23,8 @@ import "package:photos/src/rust/api/ml_indexing_api.dart" as rust_ml;
 import "package:shared_preferences/shared_preferences.dart";
 import "package:synchronized/synchronized.dart";
 
+typedef ScoredFile = ({EnteFile file, double similarity});
+
 class SemanticSearchService {
   static final _logger = Logger("SemanticSearchService");
   SemanticSearchService._privateConstructor();
@@ -31,7 +34,6 @@ class SemanticSearchService {
 
   final LRUMap<String, List<double>> _queryEmbeddingCache = LRUMap(20);
   // Calibrated for M-CLIP (was 0.175 for MobileCLIP).
-  static const kMinimumSimilarityThreshold = 0.245;
   MLDataDB get _mlDataDB =>
       isLocalGalleryMode ? MLDataDB.localGalleryInstance : MLDataDB.instance;
   ClipVectorDB get _vectorDB => isLocalGalleryMode
@@ -49,7 +51,7 @@ class SemanticSearchService {
   static const Duration _vectorDbMigrationDelay = Duration(seconds: 10);
   Future<void>? _prepareVectorDbFuture;
 
-  Future<(String, List<EnteFile>)>? _searchScreenRequest;
+  Future<(String, List<ScoredFile>)>? _searchScreenRequest;
   String? _latestPendingQuery;
 
   Future<void> init() async {
@@ -94,7 +96,7 @@ class SemanticSearchService {
 
   // Use only for interactive search. Concurrent calls all resolve with the
   // latest query's results.
-  Future<(String, List<EnteFile>)> searchScreenQuery(String query) async {
+  Future<(String, List<ScoredFile>)> searchScreenQuery(String query) async {
     if (hasGrantedMLConsent) await _loadTextModel();
     if (!isMagicSearchEnabledAndReady()) {
       if (flagService.internalUser) {
@@ -102,7 +104,7 @@ class SemanticSearchService {
           "ML global consent: $hasGrantedMLConsent, loaded: $_textModelIsLoaded ",
         );
       }
-      return (query, <EnteFile>[]);
+      return (query, <ScoredFile>[]);
     }
     if (_searchScreenRequest != null) {
       _latestPendingQuery = query;
@@ -112,7 +114,7 @@ class SemanticSearchService {
     return _searchScreenRequest!;
   }
 
-  Future<(String, List<EnteFile>)> _runSearchScreenQuery(String query) async {
+  Future<(String, List<ScoredFile>)> _runSearchScreenQuery(String query) async {
     try {
       final result = await getMatchingFiles(query);
       if (_latestPendingQuery == null) {
@@ -155,7 +157,7 @@ class SemanticSearchService {
     _logger.info("Indexes cleared");
   }
 
-  Future<List<EnteFile>> getMatchingFiles(
+  Future<List<ScoredFile>> getMatchingFiles(
     String query, {
     double? similarityThreshold,
   }) async {
@@ -172,7 +174,8 @@ class SemanticSearchService {
     final textEmbedding = await _getTextEmbedding(query);
 
     final minimumSimilarity =
-        similarityThreshold ?? kMinimumSimilarityThreshold;
+        similarityThreshold ??
+        SearchMatch.similarityOf(localSettings.searchMinimumConfidence / 100);
     final similarityResults = await _getSimilarities(
       {query: textEmbedding},
       minimumSimilarityMap: {query: minimumSimilarity},
@@ -199,7 +202,7 @@ class SemanticSearchService {
         .getHiddenCollectionIds();
 
     final deletedEntries = <int>[];
-    final results = <EnteFile>[];
+    final results = <ScoredFile>[];
 
     for (final result in queryResults) {
       final file = filesMap[result.id];
@@ -208,7 +211,7 @@ class SemanticSearchService {
           file.debugCaption =
               "${fileIDToScoreMap[result.id]?.toStringAsFixed(3)}";
         }
-        results.add(file);
+        results.add((file: file, similarity: result.score));
       }
 
       if (file == null) {
@@ -225,7 +228,7 @@ class SemanticSearchService {
     return results;
   }
 
-  Future<List<EnteFile>> _getLocalGalleryMatchingFiles(
+  Future<List<ScoredFile>> _getLocalGalleryMatchingFiles(
     List<QueryResult> queryResults,
     Map<int, double> fileIDToScoreMap,
     bool showThreshold,
@@ -244,7 +247,7 @@ class SemanticSearchService {
       }
     }
 
-    final results = <EnteFile>[];
+    final results = <ScoredFile>[];
     final deletedEntries = <int>[];
     for (final result in queryResults) {
       final localId = localIdMap[result.id];
@@ -254,7 +257,7 @@ class SemanticSearchService {
           file.debugCaption =
               "${fileIDToScoreMap[result.id]?.toStringAsFixed(3)}";
         }
-        results.add(file);
+        results.add((file: file, similarity: result.score));
       } else {
         deletedEntries.add(result.id);
       }

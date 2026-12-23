@@ -43,6 +43,7 @@ import "package:photos/models/search/hierarchical/magic_filter.dart";
 import "package:photos/models/search/hierarchical/top_level_generic_filter.dart";
 import "package:photos/models/search/hierarchical/uploader_filter.dart";
 import "package:photos/models/search/search_constants.dart";
+import "package:photos/models/search/search_match.dart";
 import "package:photos/models/search/search_types.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/account/user_service.dart";
@@ -1833,7 +1834,7 @@ class SearchService {
     String query,
   ) async {
     final List<GenericSearchResult> searchResults = [];
-    late List<EnteFile> files;
+    late List<ScoredFile> files;
     late String resultForQuery;
     try {
       (resultForQuery, files) = await SemanticSearchService.instance
@@ -1843,7 +1844,17 @@ class SearchService {
       return searchResults;
     }
     if (files.isNotEmpty && resultForQuery == query) {
-      searchResults.add(_rankedResult(ResultType.magic, query, files));
+      searchResults.add(
+        _rankedResult(
+          ResultType.magic,
+          query,
+          [for (final match in files) match.file],
+          {
+            for (final match in files)
+              ?match.file.localID: SearchMatch.content(query, match.similarity),
+          },
+        ),
+      );
     }
     return searchResults;
   }
@@ -1851,9 +1862,18 @@ class SearchService {
   /// Pictures with the searched text on them.
   Future<List<GenericSearchResult>> getImageTextResults(String query) async {
     if (!isLocalGalleryMode) return [];
-    final files = await ImageTextService.instance.search(query);
+    final matches = await ImageTextService.instance.search(query);
+    if (matches.isEmpty) return [];
     return [
-      if (files.isNotEmpty) _rankedResult(ResultType.imageText, query, files),
+      _rankedResult(
+        ResultType.imageText,
+        query,
+        [for (final (file, _) in matches) file],
+        {
+          for (final (file, match) in matches)
+            file.localID!: SearchMatch.text(query, match),
+        },
+      ),
     ];
   }
 
@@ -1862,17 +1882,20 @@ class SearchService {
     ResultType type,
     String query,
     List<EnteFile> files,
+    Map<String, SearchMatch> matches,
   ) {
     return GenericSearchResult(
       type,
       query,
       files,
+      params: {kSearchMatches: matches},
       onResultTap: (context) {
         routeToPage(
           context,
           MagicResultScreen(
             files,
             name: query,
+            matches: matches,
             enableGrouping: false,
             heroTag: GenericSearchResult(
               type,

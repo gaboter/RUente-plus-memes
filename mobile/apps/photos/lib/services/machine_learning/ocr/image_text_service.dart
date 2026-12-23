@@ -5,6 +5,7 @@ import "package:logging/logging.dart";
 import "package:photos/db/offline_files_db.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/models/file/file_type.dart";
+import "package:photos/models/search/search_match.dart";
 import "package:photos/services/machine_learning/ml_run_control.dart";
 import "package:photos/services/machine_learning/ocr/image_text_search.dart";
 import "package:photos/services/machine_learning/ocr/ocr_models.dart";
@@ -131,7 +132,7 @@ class ImageTextService {
   }
 
   /// Pictures with [query] on them, the best matches first.
-  Future<List<EnteFile>> search(String query) async {
+  Future<List<(EnteFile, ImageTextMatch)>> search(String query) async {
     if (ImageTextQuery(query).isEmpty) return [];
     final texts = await _loadTexts();
     if (texts.isEmpty) return [];
@@ -140,9 +141,9 @@ class ImageTextService {
     final pictures = await _pictures();
     // The files are sorted by date; keep that within the same score.
     return [
-      for (var score = ImageTextQuery.phraseScore; score > 0; score--)
+      for (final match in ImageTextMatch.values.reversed)
         for (final entry in pictures.entries)
-          if (scores[entry.key] == score) entry.value,
+          if (scores[entry.key] == match) (entry.value, match),
     ];
   }
 }

@@ -21,6 +21,7 @@ import "package:photos/services/machine_learning/ocr/image_text_service.dart";
 import "package:photos/services/wake_lock_service.dart";
 import "package:photos/ui/settings/ml/ml_consent_sheet.dart";
 import "package:photos/ui/settings/ml/ml_user_dev_screen.dart";
+import "package:photos/ui/settings/ml/search_sensitivity_widget.dart";
 import "package:photos/utils/email_util.dart";
 import "package:photos/utils/ml_util.dart";
 
@@ -330,6 +331,8 @@ class _MachineLearningSettingsPageState
           ),
         ),
         const SizedBox(height: 12),
+        const SearchSensitivityWidget(),
+        const SizedBox(height: 20),
         _showsStatus
             ? MLStatusWidget(showDecryptionWarning: _mlDecryptionRecordsReady)
             : const ModelLoadingState(),

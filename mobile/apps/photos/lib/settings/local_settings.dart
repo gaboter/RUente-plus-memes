@@ -60,6 +60,8 @@ class LocalSettings {
   static const kGalleryLayoutType = "gallery_layout_type";
   static const kPhotoGridSize = "photo_grid_size";
   static const _kisMLLocalIndexingEnabled = "ls.ml_local_indexing";
+  static const _kSearchMinimumConfidence = "ls.search_minimum_confidence";
+  static const kDefaultSearchMinimumConfidence = 50;
   static const _kLocalGalleryMLLocalIndexingEnabled =
       "ls.offline_ml_local_indexing";
   static const kRateUsShownCount = "rate_us_shown_count";
@@ -141,7 +143,6 @@ class LocalSettings {
       "memories.forced_initial_memories_refresh";
 
   final SharedPreferences _prefs;
-
 
   // Session-only so the get-started banner waits until the next launch.
   bool localGalleryModeEnabledThisSession = false;
@@ -377,6 +378,14 @@ class LocalSettings {
     return _prefs.getBool(_mlLocalIndexingKey) ??
         _defaultMLLocalIndexingEnabled;
   }
+
+  /// Percent from which photos are found by their content.
+  int get searchMinimumConfidence =>
+      _prefs.getInt(_kSearchMinimumConfidence) ??
+      kDefaultSearchMinimumConfidence;
+
+  Future<void> setSearchMinimumConfidence(int percent) =>
+      _prefs.setInt(_kSearchMinimumConfidence, percent);
 
   bool get isSmartMemoriesEnabled =>
       _prefs.getBool(kCuratedMemoriesEnabled) ?? true;

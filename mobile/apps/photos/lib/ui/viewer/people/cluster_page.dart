@@ -243,11 +243,11 @@ class _ClusterPageState extends State<ClusterPage> {
       header:
           !_localGalleryUiMode && widget.showNamingBanner && files.isNotEmpty
           ? SavePersonBanner(
-                    faceWidget: PersonFaceWidget(clusterID: widget.clusterID),
-                    text: context.strings.savePerson,
-                    subText: context.strings.findThemQuickly,
-                    onTap: _handleSavePerson,
-                  )
+              faceWidget: PersonFaceWidget(clusterID: widget.clusterID),
+              text: context.strings.savePerson,
+              subText: context.strings.findThemQuickly,
+              onTap: _handleSavePerson,
+            )
           : null,
     );
     return GalleryBoundariesProvider(

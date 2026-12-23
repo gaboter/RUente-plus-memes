@@ -5628,6 +5628,18 @@
       }
     }
   },
+  "searchMatchConfidence": "AI confidence: {percent}%",
+  "@searchMatchConfidence": {"placeholders": {"percent": {"type": "int"}}},
+  "searchMatchQuery": "Search: {query}",
+  "@searchMatchQuery": {"placeholders": {"query": {"type": "String"}}},
+  "searchMatchSimilarity": "Similarity {value}, photos from {percent}% are found now",
+  "@searchMatchSimilarity": {"placeholders": {"value": {"type": "String"}, "percent": {"type": "int"}}},
+  "searchMatchTextPhrase": "The text on the photo has the whole phrase",
+  "searchMatchTextWords": "The text on the photo has all the words",
+  "searchMatchTextSimilar": "The text on the photo has similar words",
+  "searchSensitivity": "Search: find photos from {percent}%",
+  "@searchSensitivity": {"placeholders": {"percent": {"type": "int"}}},
+  "searchSensitivityHint": "How sure the AI must be that a photo fits the search. Lower finds more but makes more mistakes. A photo opened from the search shows its percent in the details.",
   "albumSearchTip": "What is in the photo, the text on it, people, dates, file names",
   "memesTabEmpty": "Nothing here yet",
   "memesRatingNone": "Not rated",
